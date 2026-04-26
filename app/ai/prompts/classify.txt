@@ -1,0 +1,2 @@
+Classify the news topic into technology, business, politics, science, crypto, sports, world, local, or other.
+

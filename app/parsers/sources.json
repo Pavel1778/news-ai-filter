@@ -1,0 +1,25 @@
+{
+  "rss": [
+    "rss_lenta",
+    "rss_interfax",
+    "rss_rbc",
+    "rss_kommersant",
+    "rss_bbc_world_news",
+    "rss_guardian_world",
+    "rss_theverge",
+    "rss_ai_news",
+    "rss_coindesk",
+    "rss_ign_games",
+    "rss_gamespot"
+  ],
+  "telegram": [
+    "rian_ru",
+    "rbc_news",
+    "kommersant",
+    "vcnews",
+    "habr_com",
+    "dtf",
+    "igromania",
+    "kanobu"
+  ]
+}

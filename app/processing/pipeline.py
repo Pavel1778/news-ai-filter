@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from sqlalchemy.orm import Session
+
+from app.models.news import Article, MediaAsset
+from app.processing.classifier import TopicClassifier, detect_language
+from app.processing.cleaner import clean_text, extract_title
+from app.processing.deduplicator import DeduplicationService
+from app.processing.media_selector import MediaCandidate, MediaSelector
+from app.processing.summarizer import NewsSummarizer
+from app.ranking.ranking_service import RankingService
+from app.ranking.scoring import ImportanceScorer
+from app.utils.text_utils import stable_text_hash
+
+
+class ProcessingPipeline:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+        self.classifier = TopicClassifier()
+        self.summarizer = NewsSummarizer(use_llm=True)
+        self.importance = ImportanceScorer()
+        self.media_selector = MediaSelector()
+        self.ranking = RankingService()
+        self.dedup = DeduplicationService(db)
+
+    def process_article(self, article: Article, media_candidates: list[MediaCandidate] | None = None) -> Article:
+        article.clean_text = clean_text(article.raw_text)
+        article.title = extract_title(article.clean_text)
+        article.summary = self.summarizer.summarize(article.clean_text)
+        article.language = detect_language(article.clean_text)
+        article.topic = self.classifier.classify(article.clean_text)
+        article.text_hash = stable_text_hash(f"{article.title}\n{article.clean_text}")
+        source_trust = article.source.trust_score if article.source else 0
+        article.importance_score = self.importance.score(
+            article.clean_text,
+            views=article.views_count,
+            reactions=article.reactions_count,
+            source_trust=source_trust,
+        )
+        article.relevance_score = article.importance_score
+        self.dedup.create_or_attach_cluster(article)
+        self._attach_media(article, media_candidates or [])
+        duplicate_penalty = self._duplicate_penalty(article)
+        self.ranking.update_article_score(article, duplicate_penalty=duplicate_penalty)
+        article.status = "processed" if len(article.clean_text) >= 20 else "rejected"
+        self.db.flush()
+        return article
+
+    def _attach_media(self, article: Article, candidates: list[MediaCandidate]) -> None:
+        if not candidates:
+            return
+        selected, results = self.media_selector.select(candidates, article.clean_text)
+        lead_result = selected[0] if selected else None
+
+        for result in results:
+            asset = MediaAsset(
+                article_id=article.id,
+                telegram_message_id=result.candidate.telegram_message_id,
+                source_id=result.candidate.source_id,
+                local_path=result.candidate.local_path,
+                original_filename=result.candidate.original_filename,
+                mime_type=result.candidate.mime_type,
+                width=result.candidate.width,
+                height=result.candidate.height,
+                file_size=result.candidate.file_size,
+                media_kind=result.candidate.media_kind,
+                grouped_id=result.candidate.grouped_id,
+                perceptual_hash=result.candidate.perceptual_hash,
+                is_selected=result is lead_result,
+                media_score=result.score,
+                reject_reason=None if result.decision == "selected" else result.reason,
+                selection_reason=result.reason if result.decision == "selected" else None,
+                confidence=result.confidence,
+            )
+            self.db.add(asset)
+            self.db.flush()
+            if result is lead_result:
+                article.selected_media_id = asset.id
+
+    def _duplicate_penalty(self, article: Article) -> float:
+        if article.dedup_cluster_id is None or article.dedup_cluster is None:
+            return 0
+        count = sum(1 for item in article.dedup_cluster.articles if item.id != article.id)
+        return min(20, count * 7)

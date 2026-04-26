@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PixelNews</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fbfaf6;
+      --ink: #181816;
+      --muted: #6c6b65;
+      --line: #22221f;
+      --soft: #f0eee6;
+      --green: #28745b;
+      --red: #b5483b;
+      --blue: #315f92;
+      --card: #fffef9;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      background: #ecebe4;
+      color: var(--ink);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+    button, input, select, textarea {
+      font: inherit;
+      letter-spacing: 0;
+    }
+    button {
+      border: 1.5px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 7px;
+      min-height: 36px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .app {
+      width: min(100%, 520px);
+      min-height: 100vh;
+      margin: 0 auto;
+      background: var(--paper);
+      border-left: 1.5px solid var(--line);
+      border-right: 1.5px solid var(--line);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      position: relative;
+    }
+    .app.hidden,
+    .onboarding.hidden {
+      display: none;
+    }
+    .onboarding {
+      width: min(100%, 520px);
+      min-height: 100vh;
+      margin: 0 auto;
+      background: var(--paper);
+      border-left: 1.5px solid var(--line);
+      border-right: 1.5px solid var(--line);
+      display: grid;
+      align-items: center;
+      padding: 20px 14px;
+    }
+    .onboarding-card {
+      display: grid;
+      gap: 16px;
+    }
+    .eyebrow {
+      margin: 0;
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 760;
+      text-transform: uppercase;
+    }
+    .onboarding h1 {
+      margin: 0;
+      font-size: 34px;
+      line-height: 1.05;
+      font-weight: 820;
+    }
+    .onboarding-copy {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.42;
+    }
+    .interest-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .interest-grid button,
+    .preset-buttons button {
+      transition: background .14s ease, color .14s ease;
+    }
+    .interest-grid button.selected {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .onboarding-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    header {
+      border-bottom: 1.5px solid var(--line);
+      padding: 10px 12px 12px;
+      background: var(--paper);
+      position: sticky;
+      top: 0;
+      z-index: 4;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.1;
+      font-weight: 780;
+    }
+    .status {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 42px;
+      gap: 8px;
+    }
+    .preset-line {
+      display: grid;
+      grid-template-columns: 1fr 112px;
+      gap: 8px;
+      min-width: 0;
+    }
+    .preset-line input {
+      width: 100%;
+      min-height: 38px;
+      border: 1.5px solid var(--line);
+      border-radius: 7px;
+      background: var(--card);
+      padding: 0 10px;
+    }
+    .preset-line button,
+    .icon-button {
+      min-height: 38px;
+      padding: 0 10px;
+    }
+    main {
+      padding: 12px 10px 84px;
+      overflow: hidden;
+    }
+    .feed {
+      display: grid;
+      gap: 14px;
+    }
+    .article {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .article-image {
+      aspect-ratio: 16 / 9;
+      border-bottom: 1.5px solid var(--line);
+      background: var(--soft);
+    }
+    .article-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .article-image.placeholder {
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(135deg, rgba(49, 95, 146, .16), rgba(40, 116, 91, .12)),
+        var(--soft);
+    }
+    .article-image.placeholder span {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--card);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 760;
+      text-transform: uppercase;
+    }
+    .article-body {
+      padding: 12px;
+    }
+    .article h2 {
+      margin: 0 0 10px;
+      font-size: 19px;
+      line-height: 1.24;
+      font-weight: 760;
+    }
+    .theses {
+      margin: 0 0 12px;
+      padding-left: 18px;
+      display: grid;
+      gap: 6px;
+      line-height: 1.38;
+      font-size: 14px;
+    }
+    .description {
+      margin: 0 0 10px;
+      color: #2f2f2b;
+      font-size: 14px;
+      line-height: 1.42;
+    }
+    .chips, .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .chip {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 12px;
+      background: var(--soft);
+      color: var(--ink);
+      max-width: 100%;
+    }
+    .chip.green { color: var(--green); }
+    .chip.red { color: var(--red); }
+    .chip.blue { color: var(--blue); }
+    .meta {
+      margin: 10px 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .ai-note {
+      margin: 10px 0 0;
+      border-left: 3px solid var(--blue);
+      padding-left: 8px;
+      color: #303845;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .reason {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .actions {
+      margin-top: 12px;
+      justify-content: space-between;
+    }
+    .actions a {
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .small-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .small-actions button {
+      min-height: 32px;
+      padding: 0 9px;
+      font-size: 13px;
+    }
+    .empty {
+      border: 1.5px dashed var(--line);
+      border-radius: 8px;
+      padding: 18px;
+      color: var(--muted);
+      background: var(--card);
+      line-height: 1.4;
+    }
+    footer {
+      position: fixed;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      width: min(100%, 520px);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1.5px solid var(--line);
+      border-bottom: 0;
+      background: var(--paper);
+      z-index: 5;
+    }
+    footer button {
+      border: 0;
+      border-right: 1.5px solid var(--line);
+      border-radius: 0;
+      min-height: 48px;
+      background: transparent;
+      font-weight: 700;
+    }
+    footer button:last-child { border-right: 0; }
+    footer button.active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .panel {
+      position: fixed;
+      inset: 0;
+      display: none;
+      z-index: 10;
+      background: rgba(24, 24, 22, .18);
+    }
+    .panel.open { display: block; }
+    .panel-card {
+      width: min(100% - 28px, 520px);
+      margin: 20px auto;
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      max-height: calc(100vh - 40px);
+      overflow: auto;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .panel h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .grid {
+      display: grid;
+      gap: 9px;
+    }
+    .grid.two {
+      grid-template-columns: 1fr 1fr;
+    }
+    select, textarea {
+      width: 100%;
+      border: 1.5px solid var(--line);
+      border-radius: 7px;
+      background: var(--card);
+      padding: 9px 10px;
+    }
+    textarea {
+      min-height: 86px;
+      resize: vertical;
+      line-height: 1.35;
+    }
+    label {
+      display: grid;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    label span {
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .preset-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .preset-buttons button {
+      text-align: left;
+      padding: 8px 10px;
+      min-height: 44px;
+    }
+    .debug {
+      margin-top: 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .debug-item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 12px;
+      line-height: 1.35;
+      background: var(--card);
+    }
+    @media (min-width: 980px) {
+      .app {
+        margin: 0 auto;
+      }
+      .panel {
+        display: block;
+        pointer-events: none;
+        background: transparent;
+      }
+      .panel:not(.open) .panel-card {
+        transform: translateX(430px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .panel-card {
+        pointer-events: auto;
+        width: 330px;
+        margin: 20px 14px 20px auto;
+        transition: transform .18s ease;
+        opacity: 1;
+        visibility: visible;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section class="onboarding hidden" id="onboarding">
+    <div class="onboarding-card">
+      <p class="eyebrow">Самое важное</p>
+      <h1>Что вам интересно?</h1>
+      <p class="onboarding-copy">Выберите темы, и PixelNews соберет ленту из подходящих СМИ и RSS-источников.</p>
+      <div class="interest-grid" id="interest-grid"></div>
+      <div class="onboarding-actions">
+        <button id="start-feed" class="primary">Показать ленту</button>
+        <button id="skip-onboarding">Пропустить</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="app" id="app">
+    <header>
+      <div class="top">
+        <h1>PixelNews</h1>
+        <span class="status" id="status">...</span>
+      </div>
+      <div class="controls">
+        <div class="preset-line">
+          <input id="instruction" type="search" placeholder="Пресет: что оставить в ленте">
+          <button id="apply" class="primary">Новости</button>
+        </div>
+        <button id="settings" class="icon-button" title="Настройки">⚙</button>
+      </div>
+    </header>
+    <main>
+      <section class="feed" id="feed"></section>
+    </main>
+    <footer>
+      <button id="tab-feed" class="active">Лента</button>
+      <button id="tab-fav">Избранное</button>
+    </footer>
+  </div>
+
+  <section class="panel" id="panel">
+    <div class="panel-card">
+      <div class="panel-head">
+        <h2>Пресеты</h2>
+        <button id="close-panel" class="icon-button">×</button>
+      </div>
+      <div class="grid">
+        <div class="preset-buttons" id="preset-buttons"></div>
+        <div class="grid two">
+          <label><span>Тема</span>
+            <select id="topic">
+              <option value="">Все</option>
+              <option value="ai">ИИ</option>
+              <option value="technology">Technology</option>
+              <option value="startups">Startups</option>
+              <option value="business">Business</option>
+              <option value="politics">Politics</option>
+              <option value="science">Science</option>
+              <option value="crypto">Crypto</option>
+              <option value="games">Games</option>
+              <option value="sports">Sports</option>
+              <option value="world">World</option>
+              <option value="local">Local</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label><span>Дата</span>
+            <select id="period">
+              <option value="24h">24h</option>
+              <option value="7d">7d</option>
+              <option value="all">All</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid two">
+          <label><span>Объем</span>
+            <select id="summary-size">
+              <option value="short">Коротко</option>
+              <option value="medium" selected>Средне</option>
+              <option value="detailed">Подробно</option>
+            </select>
+          </label>
+          <label><span>Кликбейт</span>
+            <button id="clickbait" class="primary">Удалять</button>
+          </label>
+        </div>
+        <label><span>Фильтр ИИ</span>
+          <textarea id="instruction-panel" placeholder="Например: оставь только важное про ИИ, экономику и политику; убери спорт"></textarea>
+        </label>
+        <div class="grid two">
+          <button id="important">Только важное</button>
+          <button id="run">Собрать СМИ</button>
+        </div>
+        <div class="debug" id="debug"></div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const feed = document.querySelector("#feed");
+    const appEl = document.querySelector("#app");
+    const onboardingEl = document.querySelector("#onboarding");
+    const interestGridEl = document.querySelector("#interest-grid");
+    const startFeedEl = document.querySelector("#start-feed");
+    const skipOnboardingEl = document.querySelector("#skip-onboarding");
+    const statusEl = document.querySelector("#status");
+    const instructionEl = document.querySelector("#instruction");
+    const instructionPanelEl = document.querySelector("#instruction-panel");
+    const applyEl = document.querySelector("#apply");
+    const settingsEl = document.querySelector("#settings");
+    const panelEl = document.querySelector("#panel");
+    const closePanelEl = document.querySelector("#close-panel");
+    const topicEl = document.querySelector("#topic");
+    const periodEl = document.querySelector("#period");
+    const summarySizeEl = document.querySelector("#summary-size");
+    const clickbaitEl = document.querySelector("#clickbait");
+    const importantEl = document.querySelector("#important");
+    const runEl = document.querySelector("#run");
+    const debugEl = document.querySelector("#debug");
+    const tabFeedEl = document.querySelector("#tab-feed");
+    const tabFavEl = document.querySelector("#tab-fav");
+    const presetButtonsEl = document.querySelector("#preset-buttons");
+    let articles = [];
+    let favorites = JSON.parse(localStorage.getItem("pixelnews:favorites") || "[]");
+    let hiddenLocal = new Set();
+    let profile = {};
+    let presets = [];
+    let selectedPreset = localStorage.getItem("pixelnews:preset") || "";
+    let onboardingSelection = new Set();
+    let onlyImportant = false;
+    let removeClickbait = true;
+    let activeTab = "feed";
+
+    const fmtTime = (value) => new Intl.DateTimeFormat("ru-RU", {
+      day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+    }).format(new Date(value));
+
+    const factLabel = (fact) => {
+      const map = {
+        multi_source: "подтверждено",
+        partly_confirmed: "частично",
+        single_source: "1 источник",
+        needs_review: "проверить"
+      };
+      return map[fact?.status] || "проверка";
+    };
+
+    function syncInstruction(source) {
+      if (source === "top") instructionPanelEl.value = instructionEl.value;
+      if (source === "panel") instructionEl.value = instructionPanelEl.value;
+      localStorage.setItem("pixelnews:instruction", instructionEl.value);
+    }
+
+    async function loadPresets() {
+      const response = await fetch("/feed/presets");
+      if (!response.ok) return;
+      const payload = await response.json();
+      presets = payload.items || [];
+      renderPresetButtons();
+      renderInterestButtons();
+    }
+
+    function renderPresetButtons() {
+      presetButtonsEl.innerHTML = presets.map((preset) => `
+        <button class="${preset.key === selectedPreset ? "primary" : ""}" data-preset-key="${preset.key}">
+          ${escapeHtml(preset.label)}
+        </button>
+      `).join("");
+      document.querySelectorAll("[data-preset-key]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          await applyPreset(button.dataset.presetKey);
+          panelEl.classList.remove("open");
+        });
+      });
+    }
+
+    function renderInterestButtons() {
+      const keys = ["ai", "business", "crypto", "politics", "science", "startups", "technology", "games"];
+      const items = presets.filter((preset) => keys.includes(preset.key));
+      interestGridEl.innerHTML = items.map((preset) => `
+        <button data-interest="${preset.key}">${escapeHtml(preset.label)}</button>
+      `).join("");
+      document.querySelectorAll("[data-interest]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const key = button.dataset.interest;
+          if (onboardingSelection.has(key)) {
+            onboardingSelection.delete(key);
+            button.classList.remove("selected");
+          } else {
+            onboardingSelection.add(key);
+            button.classList.add("selected");
+          }
+        });
+      });
+    }
+
+    async function applyPreset(key, shouldLoad = true) {
+      const preset = presets.find((item) => item.key === key);
+      if (!preset) return;
+      selectedPreset = key;
+      localStorage.setItem("pixelnews:preset", selectedPreset);
+      instructionEl.value = preset.instruction || "";
+      topicEl.value = "";
+      onlyImportant = Boolean(preset.only_important);
+      importantEl.classList.toggle("primary", onlyImportant);
+      syncInstruction("top");
+      await savePreferences([key, ...(preset.topics || [])]);
+      renderPresetButtons();
+      if (shouldLoad) await loadFeed();
+    }
+
+    function showOnboardingIfNeeded() {
+      const done = localStorage.getItem("pixelnews:onboardingDone") === "true";
+      appEl.classList.toggle("hidden", !done);
+      onboardingEl.classList.toggle("hidden", done);
+    }
+
+    async function finishOnboarding(skip = false) {
+      const selected = [...onboardingSelection];
+      const firstPreset = skip ? "important" : (selected[0] || "important");
+      localStorage.setItem("pixelnews:onboardingDone", "true");
+      appEl.classList.remove("hidden");
+      onboardingEl.classList.add("hidden");
+      if (selected.length) {
+        const interests = [];
+        selected.forEach((key) => {
+          const preset = presets.find((item) => item.key === key);
+          interests.push(key, ...((preset && preset.topics) || []));
+        });
+        await savePreferences([...new Set(interests)]);
+      }
+      await applyPreset(firstPreset, true);
+    }
+
+    function render() {
+      const visible = activeTab === "fav"
+        ? articles.filter((item) => favorites.includes(item.id))
+        : articles;
+      feed.innerHTML = visible.map(articleTemplate).join("") || `<div class="empty">Пусто</div>`;
+      document.querySelectorAll("[data-action]").forEach((button) => {
+        button.addEventListener("click", () => handleArticleAction(Number(button.dataset.id), button.dataset.action));
+      });
+      document.querySelectorAll("[data-open]").forEach((link) => {
+        link.addEventListener("click", () => recordEvent(Number(link.dataset.open), "open"));
+      });
+      document.querySelectorAll("[data-debug]").forEach((button) => {
+        button.addEventListener("click", () => loadDebug(Number(button.dataset.debug)));
+      });
+    }
+
+    function articleTemplate(article) {
+      const fact = article.fact_check || {};
+      const media = article.selected_media;
+      const image = media?.public_url
+        ? `<div class="article-image"><img src="${media.public_url}" alt=""></div>`
+        : `<div class="article-image placeholder"><span>${escapeHtml(article.topic || "news")}</span></div>`;
+      const theses = (article.bullet_points || [article.summary]).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+      const description = escapeHtml(article.summary || (article.bullet_points || [])[0] || "");
+      const favText = favorites.includes(article.id) ? "Сохранено" : "Сохранить";
+      const aiNote = article.ai_filter_reason ? `<div class="ai-note">${escapeHtml(article.ai_filter_reason)}</div>` : "";
+      const reason = article.why_in_feed ? `<div class="reason">${escapeHtml(article.why_in_feed)}</div>` : "";
+      return `
+        <article class="article">
+          ${image}
+          <div class="article-body">
+            <h2>${escapeHtml(article.title)}</h2>
+            <p class="description">${description}</p>
+            <ul class="theses">${theses}</ul>
+            <div class="chips">
+              <span class="chip blue">${escapeHtml(article.topic)}</span>
+              <span class="chip">важность ${Math.round(article.importance_score || 0)}</span>
+              <span class="chip green">${factLabel(fact)} ${Math.round((fact.confidence || 0) * 100)}%</span>
+              <span class="chip">${article.cluster_size || 1} в кластере</span>
+              <span class="chip ${article.is_clickbait ? "red" : ""}">кликбейт ${article.clickbait_score || 0}</span>
+            </div>
+            <div class="meta">
+              <span>${escapeHtml(article.source?.title || "source")}</span>
+              <span>${fmtTime(article.published_at)}</span>
+              <span>${escapeHtml((article.cluster_sources || []).join(", "))}</span>
+              <span>${escapeHtml(article.why_in_feed || "")}</span>
+            </div>
+            ${aiNote}
+            ${reason}
+            <div class="actions">
+              ${article.source_url ? `<a data-open="${article.id}" href="${article.source_url}" target="_blank" rel="noreferrer">Оригинал</a>` : "<span></span>"}
+              <div class="small-actions">
+                <button data-debug="${article.id}">Проверка</button>
+                <button data-id="${article.id}" data-action="save">${favText}</button>
+                <button data-id="${article.id}" data-action="hide">Скрыть</button>
+                <button data-id="${article.id}" data-action="less_like">Меньше такого</button>
+                <button data-id="${article.id}" data-action="more_like">Больше такого</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    async function loadProfile() {
+      const response = await fetch("/users/me/preferences");
+      if (!response.ok) return;
+      profile = await response.json();
+      if (Array.isArray(profile.saved_article_ids)) {
+        favorites = [...new Set([...favorites, ...profile.saved_article_ids])];
+        localStorage.setItem("pixelnews:favorites", JSON.stringify(favorites));
+      }
+      if (profile.summary_length) summarySizeEl.value = profile.summary_length;
+      if (!selectedPreset && Array.isArray(profile.interests)) {
+        const presetInterest = profile.interests.find((interest) => presets.some((preset) => preset.key === interest));
+        if (presetInterest) selectedPreset = presetInterest;
+      }
+      onlyImportant = Boolean(profile.only_important);
+      importantEl.classList.toggle("primary", onlyImportant);
+      renderPresetButtons();
+    }
+
+    async function savePreferences(forcedInterests = null) {
+      const preset = presets.find((item) => item.key === selectedPreset);
+      const interests = forcedInterests
+        || (selectedPreset ? [selectedPreset, ...((preset && preset.topics) || [])] : (topicEl.value ? [topicEl.value] : []));
+      const response = await fetch("/users/me/preferences", {
+        method: "PATCH",
+        headers: {"content-type": "application/json"},
+        body: JSON.stringify({
+          interests,
+          only_important: onlyImportant,
+          summary_length: summarySizeEl.value
+        })
+      });
+      if (response.ok) profile = await response.json();
+    }
+
+    async function loadFeed() {
+      syncInstruction("top");
+      statusEl.textContent = "Загрузка";
+      const params = new URLSearchParams({
+        period: periodEl.value,
+        only_important: onlyImportant ? "true" : "false",
+        summary_size: summarySizeEl.value,
+        remove_clickbait: removeClickbait ? "true" : "false",
+        limit: "50"
+      });
+      if (selectedPreset) params.set("preset", selectedPreset);
+      if (topicEl.value) params.set("topic", topicEl.value);
+      if (instructionEl.value.trim()) params.set("instruction", instructionEl.value.trim());
+      const response = await fetch(`/articles?${params}`);
+      const payload = await response.json();
+      articles = (payload.items || []).filter((item) => !hiddenLocal.has(item.id));
+      statusEl.textContent = `${articles.length}/${payload.total || 0}`;
+      render();
+    }
+
+    async function loadDebug(articleId) {
+      const article = articles.find((item) => item.id === articleId);
+      debugEl.innerHTML = `<div class="debug-item">Загрузка...</div>`;
+      const response = await fetch(`/debug/articles/${articleId}/media`);
+      const media = await response.json();
+      const fact = article?.fact_check;
+      const links = (article?.related_urls || []).map((url) => `<a href="${url}" target="_blank" rel="noreferrer">${escapeHtml(url)}</a>`).join("<br>");
+      debugEl.innerHTML = `
+        <div class="debug-item">${(fact?.discrepancies || []).map(escapeHtml).join("<br>") || "расхождения не найдены"}</div>
+        <div class="debug-item">${links || "ссылки на оригиналы отсутствуют"}</div>
+        ${media.map((item) => `
+          <div class="debug-item">
+            <b>${item.is_selected ? "selected" : "rejected"}</b><br>
+            ${escapeHtml(item.original_filename || item.media_kind)}<br>
+            ${item.width || "?"} x ${item.height || "?"}, score ${Math.round(item.media_score)}<br>
+            ${escapeHtml(item.selection_reason || item.reject_reason || "")}
+          </div>
+        `).join("")}
+      `;
+      panelEl.classList.add("open");
+    }
+
+    async function runParser() {
+      runEl.disabled = true;
+      statusEl.textContent = "Сбор";
+      try {
+        const response = await fetch("/parser/run", {
+          method: "POST",
+          headers: {"content-type": "application/json"},
+          body: JSON.stringify({})
+        });
+        const payload = await response.json();
+        statusEl.textContent = response.ok ? `+${payload.new_saved}` : (payload.detail || "ошибка");
+        await loadFeed();
+      } finally {
+        runEl.disabled = false;
+      }
+    }
+
+    async function handleArticleAction(id, action) {
+      const nextAction = action === "save" && favorites.includes(id) ? "unsave" : action;
+      if (nextAction === "save") {
+        favorites = [...new Set([...favorites, id])];
+      }
+      if (nextAction === "unsave") {
+        favorites = favorites.filter((item) => item !== id);
+      }
+      if (nextAction === "hide") {
+        hiddenLocal.add(id);
+        articles = articles.filter((item) => item.id !== id);
+      }
+      localStorage.setItem("pixelnews:favorites", JSON.stringify(favorites));
+      await recordEvent(id, nextAction);
+      if (nextAction === "more_like" || nextAction === "less_like") {
+        await loadFeed();
+        return;
+      }
+      render();
+    }
+
+    async function recordEvent(id, action) {
+      const response = await fetch("/users/me/events", {
+        method: "POST",
+        headers: {"content-type": "application/json"},
+        body: JSON.stringify({article_id: id, action})
+      });
+      if (response.ok) {
+        const payload = await response.json();
+        profile = payload.profile || profile;
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    instructionEl.value = localStorage.getItem("pixelnews:instruction") || "";
+    instructionPanelEl.value = instructionEl.value;
+    settingsEl.addEventListener("click", () => panelEl.classList.add("open"));
+    closePanelEl.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      panelEl.classList.remove("open");
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") panelEl.classList.remove("open");
+    });
+    panelEl.addEventListener("click", (event) => {
+      if (event.target === panelEl && window.innerWidth < 980) panelEl.classList.remove("open");
+    });
+    applyEl.addEventListener("click", loadFeed);
+    instructionEl.addEventListener("keydown", (event) => { if (event.key === "Enter") loadFeed(); });
+    instructionEl.addEventListener("input", () => syncInstruction("top"));
+    instructionPanelEl.addEventListener("input", () => syncInstruction("panel"));
+    topicEl.addEventListener("change", async () => {
+      selectedPreset = "";
+      localStorage.removeItem("pixelnews:preset");
+      renderPresetButtons();
+      await savePreferences();
+      await loadFeed();
+    });
+    periodEl.addEventListener("change", loadFeed);
+    summarySizeEl.addEventListener("change", async () => { await savePreferences(); await loadFeed(); });
+    clickbaitEl.addEventListener("click", () => {
+      removeClickbait = !removeClickbait;
+      clickbaitEl.classList.toggle("primary", removeClickbait);
+      clickbaitEl.textContent = removeClickbait ? "Удалять" : "Показывать";
+      loadFeed();
+    });
+    importantEl.addEventListener("click", async () => {
+      onlyImportant = !onlyImportant;
+      importantEl.classList.toggle("primary", onlyImportant);
+      await savePreferences();
+      await loadFeed();
+    });
+    runEl.addEventListener("click", runParser);
+    document.querySelectorAll("[data-preset]").forEach((button) => {
+      button.addEventListener("click", () => {
+        instructionEl.value = button.dataset.preset;
+        syncInstruction("top");
+        loadFeed();
+      });
+    });
+    tabFeedEl.addEventListener("click", () => {
+      activeTab = "feed";
+      tabFeedEl.classList.add("active");
+      tabFavEl.classList.remove("active");
+      render();
+    });
+    tabFavEl.addEventListener("click", () => {
+      activeTab = "fav";
+      tabFavEl.classList.add("active");
+      tabFeedEl.classList.remove("active");
+      render();
+    });
+    startFeedEl.addEventListener("click", () => finishOnboarding(false));
+    skipOnboardingEl.addEventListener("click", () => finishOnboarding(true));
+    async function init() {
+      await loadPresets();
+      await loadProfile();
+      showOnboardingIfNeeded();
+      if (localStorage.getItem("pixelnews:onboardingDone") === "true") {
+        await loadFeed();
+      } else {
+        statusEl.textContent = "выбор";
+      }
+    }
+    init();
+  </script>
+</body>
+</html>

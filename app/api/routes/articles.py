@@ -1,0 +1,301 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import and_, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.api.dependencies import db_session, serialize_article
+from app.ai.news_filter import NewsFilterService
+from app.models.news import Article, DedupCluster
+from app.models.source import Source
+from app.personalization.presets import get_preset
+from app.personalization.user_profile_service import UserProfileService
+from app.processing.clickbait import is_clickbait
+from app.processing.similarity import CLUSTER_SIMILARITY_THRESHOLD, cosine_similarity, news_similarity
+from app.schemas.article import ArticleListResponse, ArticleRead
+from app.utils.text_utils import normalize_for_hash
+from app.utils.time_utils import period_start
+
+
+router = APIRouter(prefix="/articles", tags=["articles"])
+
+
+@router.get("", response_model=ArticleListResponse)
+def list_articles(
+    topic: str | None = None,
+    period: str = Query(default="24h", pattern="^(24h|7d|all)$"),
+    only_important: bool = False,
+    source_id: int | None = None,
+    language: str | None = None,
+    preset: str | None = Query(default=None, max_length=64),
+    instruction: str | None = Query(default=None, max_length=500),
+    summary_size: str = Query(default="medium", pattern="^(short|medium|detailed)$"),
+    remove_clickbait: bool = True,
+    diversify: bool = True,
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(db_session),
+) -> dict:
+    preset_config = get_preset(preset)
+    filters = [Article.status == "processed"]
+    if topic:
+        filters.append(Article.topic == topic)
+    if source_id:
+        filters.append(Article.source_id == source_id)
+    if language:
+        filters.append(Article.language == language)
+    if preset_config:
+        source_ids = _preset_source_ids(db, preset_config.get("source_usernames", []))
+        if source_ids:
+            filters.append(Article.source_id.in_(source_ids))
+        elif preset_config.get("topics") and not topic:
+            filters.append(Article.topic.in_(preset_config["topics"]))
+        preset_instruction = preset_config.get("instruction")
+        if preset_instruction:
+            instruction = f"{preset_instruction}; {instruction}" if instruction else preset_instruction
+    start = period_start(period)
+    if start:
+        filters.append(Article.published_at >= start)
+    preset_min_importance = preset_config.get("min_importance") if preset_config else None
+    if preset_min_importance is not None:
+        filters.append(Article.importance_score >= float(preset_min_importance))
+        only_important = False
+    elif preset_config and preset_config.get("only_important"):
+        only_important = True
+    if only_important:
+        filters.append(Article.importance_score >= 45)
+
+    query = (
+        select(Article)
+        .options(
+            selectinload(Article.source),
+            selectinload(Article.media_assets),
+            selectinload(Article.dedup_cluster)
+            .selectinload(DedupCluster.articles)
+            .selectinload(Article.source),
+        )
+        .where(and_(*filters))
+        .order_by(Article.final_score.desc(), Article.published_at.desc())
+        .limit(500)
+    )
+    items = db.scalars(query).all()
+    clusters = cluster_feed_items(items)
+    if remove_clickbait:
+        clusters = [
+            cluster
+            for cluster in clusters
+            if not is_clickbait(cluster[0].title, cluster[0].clean_text)
+        ]
+    if diversify:
+        if not topic and not instruction and not source_id:
+            clusters = diversify_by_topic_and_source(clusters, max_per_topic=4, max_per_source=3)
+        elif not source_id:
+            clusters = diversify_by_source(clusters, max_per_source=8)
+    profile_service = UserProfileService()
+    personalization_reasons: dict[int, str] = {}
+    if not source_id:
+        clusters, personalization_reasons = profile_service.personalize_clusters(clusters)
+    representatives = [cluster[0] for cluster in clusters]
+    representatives, decisions = NewsFilterService().filter_articles(representatives, instruction)
+    cluster_by_id = {cluster[0].id: cluster for cluster in clusters}
+    paged = representatives[offset : offset + limit]
+    return {
+        "total": len(representatives),
+        "limit": limit,
+        "offset": offset,
+        "items": [
+            serialize_article(
+                article,
+                cluster_articles=cluster_by_id.get(article.id, [article]),
+                ai_filter_reason=decisions.get(article.id).reason if article.id in decisions else None,
+                summary_size=summary_size,
+                personalization_reason=personalization_reasons.get(article.id),
+            )
+            for article in paged
+        ],
+    }
+
+
+@router.get("/{article_id}", response_model=ArticleRead)
+def get_article(
+    article_id: int,
+    summary_size: str = Query(default="medium", pattern="^(short|medium|detailed)$"),
+    db: Session = Depends(db_session),
+) -> dict:
+    article = db.scalar(
+        select(Article)
+        .options(
+            selectinload(Article.source),
+            selectinload(Article.media_assets),
+            selectinload(Article.dedup_cluster)
+            .selectinload(DedupCluster.articles)
+            .selectinload(Article.source),
+        )
+        .where(Article.id == article_id)
+    )
+    if not article:
+        raise HTTPException(status_code=404, detail="Article not found")
+    return serialize_article(article, summary_size=summary_size)
+
+
+def cluster_feed_items(items: list[Article]) -> list[list[Article]]:
+    clusters: list[list[Article]] = []
+    topic_buckets: dict[str, list[list[Article]]] = {}
+    for article in items:
+        placed = False
+        topic = article.topic or "other"
+        bucket = topic_buckets.setdefault(topic, [])
+        for cluster in bucket:
+            lead = cluster[0]
+            if _same_event(lead, article):
+                cluster.append(article)
+                if _is_better_representative(article, cluster[0]):
+                    cluster.sort(key=lambda item: item.final_score, reverse=True)
+                placed = True
+                break
+        if not placed:
+            cluster = [article]
+            clusters.append(cluster)
+            bucket.append(cluster)
+    for cluster in clusters:
+        cluster.sort(key=lambda item: item.final_score, reverse=True)
+    return sorted(clusters, key=lambda cluster: cluster[0].final_score, reverse=True)
+
+
+def _same_event(left: Article, right: Article) -> bool:
+    if left.id == right.id:
+        return True
+    if left.dedup_cluster_id and left.dedup_cluster_id == right.dedup_cluster_id:
+        return True
+    if news_similarity(left.title, left.clean_text, right.title, right.clean_text) > CLUSTER_SIMILARITY_THRESHOLD:
+        return True
+    left_terms = _event_terms(left)
+    right_terms = _event_terms(right)
+    if len(left_terms) < 3 or len(right_terms) < 3:
+        return cosine_similarity(left.title, right.title) >= 0.78
+    overlap = len(left_terms & right_terms) / max(len(left_terms | right_terms), 1)
+    if overlap >= 0.42:
+        return True
+    if len(left_terms & right_terms) < 2:
+        return False
+    return cosine_similarity(left.title, right.title) >= 0.76
+
+
+def _event_terms(article: Article) -> set[str]:
+    stop_words = {
+        "что",
+        "как",
+        "это",
+        "для",
+        "при",
+        "или",
+        "the",
+        "and",
+        "with",
+        "from",
+        "новости",
+        "заявил",
+        "сообщил",
+        "рассказал",
+    }
+    words = normalize_for_hash(f"{article.title} {article.summary}").split()
+    return {word for word in words if len(word) >= 5 and word not in stop_words}
+
+
+def _is_better_representative(candidate: Article, current: Article) -> bool:
+    has_media = candidate.selected_media_id is not None and current.selected_media_id is None
+    return has_media or candidate.final_score > current.final_score
+
+
+def diversify_by_topic(clusters: list[list[Article]], max_per_topic: int = 4) -> list[list[Article]]:
+    grouped: dict[str, list[list[Article]]] = {}
+    topic_order: list[str] = []
+    for cluster in clusters:
+        topic = cluster[0].topic or "other"
+        if topic not in grouped:
+            grouped[topic] = []
+            topic_order.append(topic)
+        grouped[topic].append(cluster)
+
+    result: list[list[Article]] = []
+    taken_by_topic = {topic: 0 for topic in grouped}
+    while True:
+        added = False
+        for topic in topic_order:
+            if taken_by_topic[topic] >= max_per_topic:
+                continue
+            bucket = grouped[topic]
+            if taken_by_topic[topic] >= len(bucket):
+                continue
+            result.append(bucket[taken_by_topic[topic]])
+            taken_by_topic[topic] += 1
+            added = True
+        if not added:
+            break
+    return result
+
+
+def diversify_by_topic_and_source(
+    clusters: list[list[Article]],
+    max_per_topic: int = 4,
+    max_per_source: int = 3,
+) -> list[list[Article]]:
+    grouped: dict[str, list[list[Article]]] = {}
+    topic_order: list[str] = []
+    for cluster in clusters:
+        topic = cluster[0].topic or "other"
+        if topic not in grouped:
+            grouped[topic] = []
+            topic_order.append(topic)
+        grouped[topic].append(cluster)
+
+    result: list[list[Article]] = []
+    used_cluster_ids: set[int] = set()
+    source_counts: dict[int | None, int] = {}
+    topic_counts = {topic: 0 for topic in grouped}
+    while True:
+        added = False
+        for topic in topic_order:
+            if topic_counts[topic] >= max_per_topic:
+                continue
+            for cluster in grouped[topic]:
+                lead = cluster[0]
+                if lead.id in used_cluster_ids:
+                    continue
+                if source_counts.get(lead.source_id, 0) >= max_per_source:
+                    continue
+                result.append(cluster)
+                used_cluster_ids.add(lead.id)
+                source_counts[lead.source_id] = source_counts.get(lead.source_id, 0) + 1
+                topic_counts[topic] += 1
+                added = True
+                break
+        if not added:
+            break
+    return result
+
+
+def diversify_by_source(clusters: list[list[Article]], max_per_source: int = 8) -> list[list[Article]]:
+    result: list[list[Article]] = []
+    source_counts: dict[int, int] = {}
+    overflow: list[list[Article]] = []
+    for cluster in clusters:
+        source_id = cluster[0].source_id
+        if source_counts.get(source_id, 0) < max_per_source:
+            result.append(cluster)
+            source_counts[source_id] = source_counts.get(source_id, 0) + 1
+        else:
+            overflow.append(cluster)
+    return result + overflow
+
+
+def _preset_source_ids(db: Session, usernames: list[str]) -> list[int]:
+    if not usernames:
+        return []
+    return list(
+        db.scalars(
+            select(Source.id)
+            .where(Source.username.in_(usernames))
+            .where(Source.is_active.is_(True))
+        )
+    )

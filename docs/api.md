@@ -1,0 +1,24 @@
+# API
+
+- `GET /health`
+- `POST /auth/telegram/start`
+- `POST /auth/telegram/confirm`
+- `GET /auth/google/login`
+- `POST /auth/logout`
+- `GET /articles`
+- `GET /articles/{article_id}`
+- `GET /news`
+- `GET /feed`
+- `GET /feed/presets`
+- `GET /onboarding/presets`
+- `POST /onboarding/complete`
+- `GET /users/me`
+- `GET /users/me/preferences`
+- `PATCH /users/me/preferences`
+- `POST /users/me/events`
+- `GET /sources`
+- `POST /sources`
+- `PATCH /sources/{source_id}`
+- `POST /parser/run`
+- `GET /debug/articles/{article_id}/media`
+- `POST /debug/articles/{article_id}/media/select`

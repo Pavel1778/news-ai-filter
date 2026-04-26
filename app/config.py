@@ -1,0 +1,77 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+
+load_dotenv()
+
+
+def _int_env(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None or value == "":
+        return default
+    return int(value)
+
+
+def _bool_env(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None or value == "":
+        return default
+    return value.lower() in {"1", "true", "yes", "on"}
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str = os.getenv("DATABASE_URL", "sqlite:///./data/news_ai_filter.db")
+    redis_url: str = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+
+    telegram_api_id: int | None = (
+        int(os.getenv("TELEGRAM_API_ID")) if os.getenv("TELEGRAM_API_ID") else None
+    )
+    telegram_api_hash: str | None = os.getenv("TELEGRAM_API_HASH") or None
+    telegram_phone: str | None = os.getenv("TELEGRAM_PHONE") or None
+    telegram_password: str | None = os.getenv("TELEGRAM_PASSWORD") or None
+    telegram_session_name: str = os.getenv("TELEGRAM_SESSION_NAME", "news_ai_filter")
+
+    media_storage_path: Path = Path(os.getenv("MEDIA_STORAGE_PATH", "data/processed/media"))
+    parser_limit_per_source: int = _int_env("PARSER_LIMIT_PER_SOURCE", 30)
+    min_image_width: int = _int_env("MIN_IMAGE_WIDTH", 400)
+    min_image_height: int = _int_env("MIN_IMAGE_HEIGHT", 250)
+    max_media_file_size_mb: int = _int_env("MAX_MEDIA_FILE_SIZE_MB", 8)
+    demo_data_enabled: bool = _bool_env("DEMO_DATA_ENABLED", True)
+
+    parser_run_min_interval_seconds: int = _int_env("PARSER_RUN_MIN_INTERVAL_SECONDS", 10)
+    ai_filter_provider: str = os.getenv("AI_FILTER_PROVIDER", "rule_based")
+    ai_filter_api_key: str | None = os.getenv("AI_FILTER_API_KEY") or None
+    ai_filter_base_url: str = os.getenv("AI_FILTER_BASE_URL", "http://127.0.0.1:11434")
+    ai_filter_model: str = os.getenv("AI_FILTER_MODEL", "llama3.1")
+    ai_filter_timeout_seconds: int = _int_env("AI_FILTER_TIMEOUT_SECONDS", 8)
+
+    @property
+    def telegram_ready(self) -> bool:
+        return bool(self.telegram_api_id and self.telegram_api_hash and self.telegram_phone)
+
+    @property
+    def masked_phone(self) -> str | None:
+        if not self.telegram_phone:
+            return None
+        digits = self.telegram_phone
+        if len(digits) <= 4:
+            return "***"
+        return f"{digits[:2]}***{digits[-2:]}"
+
+    @property
+    def max_media_file_size_bytes(self) -> int:
+        return self.max_media_file_size_mb * 1024 * 1024
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    settings.media_storage_path.mkdir(parents=True, exist_ok=True)
+    return settings

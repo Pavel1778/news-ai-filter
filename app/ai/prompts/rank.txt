@@ -1,0 +1,2 @@
+Rank the news item by importance, source reliability, freshness, engagement, and duplicate penalty.
+
