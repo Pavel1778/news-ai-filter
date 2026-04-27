@@ -17,7 +17,7 @@ TELEGRAM_SOURCES: list[dict] = [
     {"title": "N+1", "username": "nplusone", "trust_score": 13.0, "language": "ru", "topics": ["science"]},
     {"title": "Naked Science", "username": "nakedscience", "trust_score": 11.0, "language": "ru", "topics": ["science"]},
     {"title": "ПостНаука", "username": "postnauka", "trust_score": 10.0, "language": "ru", "topics": ["science"]},
-    {"title": "DTF", "username": "dtf", "trust_score": 9.0, "language": "ru", "topics": ["games"]},
+    {"title": "DTF", "username": "dtfbest", "trust_score": 9.0, "language": "ru", "topics": ["games"]},
     {"title": "Игромания", "username": "igromania", "trust_score": 9.0, "language": "ru", "topics": ["games"]},
     {"title": "Канобу", "username": "kanobu", "trust_score": 9.0, "language": "ru", "topics": ["games"]},
 ]

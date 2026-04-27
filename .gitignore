@@ -22,6 +22,7 @@ data/user_profile.json
 !data/normalized/.gitkeep
 !data/processed/.gitkeep
 !data/processed/media/
+data/processed/media/*
 !data/processed/media/.gitkeep
 !data/embeddings/.gitkeep
 app/db/migrations/versions/__pycache__/

@@ -122,7 +122,7 @@ FEED_PRESETS: dict[str, dict[str, Any]] = {
         "topics": ["games"],
         "instruction": "игры, gaming, Xbox, PlayStation, Nintendo, Steam, игровая индустрия, консоли, студии, геймдев, без рекламных подборок",
         "source_usernames": [
-            "dtf",
+            "dtfbest",
             "igromania",
             "kanobu",
             "rss_polygon",
