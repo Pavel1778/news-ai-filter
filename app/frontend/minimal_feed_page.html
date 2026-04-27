@@ -446,8 +446,8 @@
       </div>
       <div class="controls">
         <div class="preset-line">
-          <input id="instruction" type="search" placeholder="Пресет: что оставить в ленте">
-          <button id="apply" class="primary">Новости</button>
+          <input id="instruction" type="search" placeholder="Поиск: тема, компания, игра, событие">
+          <button id="apply" class="primary">Найти</button>
         </div>
         <button id="settings" class="icon-button" title="Настройки">⚙</button>
       </div>
@@ -549,6 +549,7 @@
     let profile = {};
     let presets = [];
     let selectedPreset = localStorage.getItem("pixelnews:preset") || "";
+    let activeSearch = localStorage.getItem("pixelnews:search") || "";
     let onboardingSelection = new Set();
     let onlyImportant = false;
     let removeClickbait = true;
@@ -621,6 +622,8 @@
       const preset = presets.find((item) => item.key === key);
       if (!preset) return;
       selectedPreset = key;
+      activeSearch = "";
+      localStorage.removeItem("pixelnews:search");
       localStorage.setItem("pixelnews:preset", selectedPreset);
       instructionEl.value = preset.instruction || "";
       topicEl.value = "";
@@ -765,6 +768,7 @@
       });
       if (selectedPreset) params.set("preset", selectedPreset);
       if (topicEl.value) params.set("topic", topicEl.value);
+      if (activeSearch) params.set("search", activeSearch);
       if (instructionEl.value.trim()) params.set("instruction", instructionEl.value.trim());
       const response = await fetch(`/articles?${params}`);
       const payload = await response.json();
@@ -803,7 +807,7 @@
           method: "POST",
           headers: {"content-type": "application/json"},
           body: JSON.stringify({
-            limit: 25,
+            limit: activeSearch && !selectedPreset ? 5 : 25,
             preset: selectedPreset || null,
             instruction: instructionEl.value.trim() || null
           })
@@ -813,6 +817,21 @@
         await loadFeed();
       } finally {
         runEl.disabled = false;
+      }
+    }
+
+    async function runSearch() {
+      syncInstruction("top");
+      activeSearch = instructionEl.value.trim();
+      localStorage.setItem("pixelnews:search", activeSearch);
+      if (activeSearch) {
+        selectedPreset = "";
+        topicEl.value = "";
+        localStorage.removeItem("pixelnews:preset");
+        renderPresetButtons();
+        await runParser();
+      } else {
+        await loadFeed();
       }
     }
 
@@ -871,12 +890,14 @@
     panelEl.addEventListener("click", (event) => {
       if (event.target === panelEl && window.innerWidth < 980) panelEl.classList.remove("open");
     });
-    applyEl.addEventListener("click", loadFeed);
-    instructionEl.addEventListener("keydown", (event) => { if (event.key === "Enter") loadFeed(); });
+    applyEl.addEventListener("click", runSearch);
+    instructionEl.addEventListener("keydown", (event) => { if (event.key === "Enter") runSearch(); });
     instructionEl.addEventListener("input", () => syncInstruction("top"));
     instructionPanelEl.addEventListener("input", () => syncInstruction("panel"));
     topicEl.addEventListener("change", async () => {
       selectedPreset = "";
+      activeSearch = "";
+      localStorage.removeItem("pixelnews:search");
       localStorage.removeItem("pixelnews:preset");
       renderPresetButtons();
       await savePreferences();

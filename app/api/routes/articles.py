@@ -28,6 +28,7 @@ def list_articles(
     source_id: int | None = None,
     language: str | None = None,
     preset: str | None = Query(default=None, max_length=64),
+    search: str | None = Query(default=None, max_length=300),
     instruction: str | None = Query(default=None, max_length=500),
     summary_size: str = Query(default="medium", pattern="^(short|medium|detailed)$"),
     remove_clickbait: bool = True,
@@ -80,6 +81,8 @@ def list_articles(
     )
     items = db.scalars(query).all()
     clusters = cluster_feed_items(items)
+    if search:
+        clusters = [cluster for cluster in clusters if _cluster_matches_search(cluster, search)]
     if remove_clickbait:
         clusters = [
             cluster
@@ -299,3 +302,61 @@ def _preset_source_ids(db: Session, usernames: list[str]) -> list[int]:
             .where(Source.is_active.is_(True))
         )
     )
+
+
+def _cluster_matches_search(cluster: list[Article], search: str) -> bool:
+    tokens = _search_tokens(search)
+    if not tokens:
+        return True
+    return any(_article_matches_search(article, tokens) for article in cluster)
+
+
+def _article_matches_search(article: Article, tokens: list[str]) -> bool:
+    source_title = article.source.title if article.source else ""
+    payload = normalize_for_hash(
+        " ".join(
+            [
+                article.title,
+                article.summary,
+                article.clean_text,
+                article.topic,
+                source_title,
+            ]
+        )
+    )
+    if not payload:
+        return False
+    matches = sum(1 for token in tokens if token in payload)
+    if len(tokens) <= 2:
+        return matches >= 1
+    return matches >= max(2, len(tokens) // 2)
+
+
+def _search_tokens(search: str) -> list[str]:
+    stop_words = {
+        "про",
+        "что",
+        "как",
+        "это",
+        "для",
+        "или",
+        "новости",
+        "новость",
+        "найди",
+        "покажи",
+        "about",
+        "news",
+        "find",
+        "show",
+        "the",
+        "and",
+        "for",
+        "with",
+    }
+    tokens = []
+    for token in normalize_for_hash(search).split():
+        if len(token) < 3 or token in stop_words:
+            continue
+        if token not in tokens:
+            tokens.append(token)
+    return tokens[:12]

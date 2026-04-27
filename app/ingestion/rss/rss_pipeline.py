@@ -26,6 +26,7 @@ from app.utils.text_utils import normalize_spaces, stable_text_hash
 
 logger = get_logger(__name__)
 TAG_RE = re.compile(r"<[^>]+>")
+IMG_SRC_RE = re.compile(r"<img[^>]+src=[\"']([^\"']+)[\"']", re.IGNORECASE)
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 
 
@@ -128,16 +129,16 @@ class RSSPipeline:
         title = _text(item, "title") or "Untitled"
         link = _text(item, "link") or _atom_link(item)
         guid = _text(item, "guid") or _text(item, "id") or link or title
-        description = (
+        raw_description = (
             _text(item, "description")
             or _text(item, "summary")
             or _namespaced_text(item, "encoded")
             or ""
         )
-        clean_description = _html_to_text(description)
+        clean_description = _html_to_text(raw_description)
         pub_date = _text(item, "pubDate") or _text(item, "published") or _text(item, "updated")
         published_at = _parse_datetime(pub_date)
-        media_urls = _extract_media_urls(item)
+        media_urls = _extract_media_urls(item, raw_description)
         return RSSItem(
             external_id=guid,
             title=_html_to_text(title),
@@ -263,8 +264,11 @@ def _parse_datetime(value: str | None) -> datetime:
     return parsed.astimezone(UTC)
 
 
-def _extract_media_urls(item: ET.Element) -> list[str]:
+def _extract_media_urls(item: ET.Element, html_description: str = "") -> list[str]:
     urls: list[str] = []
+    for url in IMG_SRC_RE.findall(html_description or ""):
+        if _looks_like_image_url(url) and url not in urls:
+            urls.append(html.unescape(url))
     for child in item.iter():
         url = child.attrib.get("url") or child.attrib.get("href")
         media_type = child.attrib.get("type", "").lower()
@@ -272,17 +276,23 @@ def _extract_media_urls(item: ET.Element) -> list[str]:
         tag = child.tag.lower()
         if not url:
             continue
-        parsed_path = urlparse(url).path.lower()
         looks_image = (
             media_type.startswith("image/")
             or medium == "image"
-            or parsed_path.endswith(IMAGE_EXTENSIONS)
+            or _looks_like_image_url(url)
             or "thumbnail" in tag
             or "content" in tag and "media" in tag
         )
         if looks_image and url not in urls:
             urls.append(url)
     return urls
+
+
+def _looks_like_image_url(url: str) -> bool:
+    parsed_path = urlparse(url).path.lower()
+    if parsed_path.endswith(IMAGE_EXTENSIONS):
+        return True
+    return any(marker in parsed_path for marker in ("/image/", "/images/", "/uploads/", "/media/"))
 
 
 def _mime_from_url(url: str) -> str | None:

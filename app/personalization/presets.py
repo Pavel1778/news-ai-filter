@@ -162,13 +162,13 @@ def infer_preset_from_instruction(instruction: str | None) -> str | None:
     text = instruction.lower()
     aliases = {
         "ai": ("ии", "ai", "нейросет", "openai", "llm", "искусственный интеллект"),
-        "business": ("бизнес", "рынок", "банк", "акции", "инвест", "business"),
-        "crypto": ("крипт", "bitcoin", "биткоин", "ethereum", "blockchain", "блокчейн"),
-        "politics": ("политик", "выбор", "президент", "санкц", "правительств", "world"),
-        "science": ("наук", "исслед", "космос", "медицин", "science"),
+        "business": ("бизнес", "рынок", "банк", "акции", "инвест", "business", "market", "stocks"),
+        "crypto": ("крипт", "bitcoin", "биткоин", "ethereum", "blockchain", "блокчейн", "binance"),
+        "politics": ("политик", "выбор", "президент", "санкц", "правительств", "world", "trump", "biden"),
+        "science": ("наук", "исслед", "космос", "медицин", "science", "space", "nasa"),
         "startups": ("стартап", "startup", "venture", "funding", "founder"),
-        "technology": ("технолог", "гаджет", "софт", "кибер", "apple", "google"),
-        "games": ("игр", "gaming", "playstation", "xbox", "steam", "гейм"),
+        "technology": ("технолог", "гаджет", "софт", "кибер", "apple", "google", "iphone", "android"),
+        "games": ("игр", "gaming", "playstation", "xbox", "steam", "гейм", "nintendo", "mario", "sony"),
     }
     for key, terms in aliases.items():
         if any(term in text for term in terms):
