@@ -113,6 +113,10 @@ class TelegramClientService:
             raise RuntimeError("Telegram account is not authorized. Use /auth/telegram/start first")
         return client
 
+    async def disconnect(self) -> None:
+        if self._client is not None and self._client.is_connected():
+            await self._client.disconnect()
+
 
 class TelegramParser:
     def __init__(self, db: Session, settings: Settings | None = None) -> None:
@@ -135,7 +139,6 @@ class TelegramParser:
         if not self.client_service.is_configured():
             return self._seed_demo_data(sources)
 
-        client = await self.client_service.ensure_authorized_client()
         stats = {
             "sources": len(sources),
             "posts_found": 0,
@@ -148,49 +151,53 @@ class TelegramParser:
         }
         pipeline = ProcessingPipeline(self.db)
 
-        for source in sources:
-            identifier = source.username or source.invite_link
-            if not identifier:
-                continue
-            try:
-                entity = await client.get_entity(identifier)
-                messages = [message async for message in client.iter_messages(entity, limit=limit)]
-                processed_groups: set[str] = set()
-                for message in messages:
-                    grouped_id = str(getattr(message, "grouped_id", "") or "")
-                    if grouped_id and grouped_id in processed_groups:
-                        continue
-                    album_messages = (
-                        [item for item in messages if str(getattr(item, "grouped_id", "") or "") == grouped_id]
-                        if grouped_id
-                        else [message]
-                    )
-                    if grouped_id:
-                        processed_groups.add(grouped_id)
-                    lead_message = self._lead_message(album_messages)
-                    stats["posts_found"] += 1
-                    article, created = self._create_article_from_message(source, entity, lead_message)
-                    if not created:
-                        stats["duplicates"] += 1
-                        continue
-                    media_candidates = await self._collect_media_candidates(client, source, album_messages)
-                    stats["media_found"] += len(media_candidates)
-                    stats["media_downloaded"] += sum(1 for item in media_candidates if item.local_path)
-                    pipeline.process_article(article, media_candidates)
-                    stats["media_selected"] += 1 if article.selected_media_id else 0
-                    stats["new_saved"] += 1
-                    self.db.commit()
-            except FloodWaitError as exc:
-                wait_seconds = getattr(exc, "seconds", 0)
-                stats["errors"].append({"source": source.title, "error": f"FloodWait:{wait_seconds}"})
-                logger.warning("Telegram FloodWait for source %s: %s seconds", source.title, wait_seconds)
-                await asyncio.sleep(min(wait_seconds, 60))
-            except RPCError as exc:
-                stats["errors"].append({"source": source.title, "error": exc.__class__.__name__})
-                logger.exception("Telegram RPC error for source %s", source.title)
-            except Exception as exc:
-                stats["errors"].append({"source": source.title, "error": str(exc)})
-                logger.exception("Telegram parser error for source %s", source.title)
+        client = await self.client_service.ensure_authorized_client()
+        try:
+            for source in sources:
+                identifier = source.username or source.invite_link
+                if not identifier:
+                    continue
+                try:
+                    entity = await client.get_entity(identifier)
+                    messages = [message async for message in client.iter_messages(entity, limit=limit)]
+                    processed_groups: set[str] = set()
+                    for message in messages:
+                        grouped_id = str(getattr(message, "grouped_id", "") or "")
+                        if grouped_id and grouped_id in processed_groups:
+                            continue
+                        album_messages = (
+                            [item for item in messages if str(getattr(item, "grouped_id", "") or "") == grouped_id]
+                            if grouped_id
+                            else [message]
+                        )
+                        if grouped_id:
+                            processed_groups.add(grouped_id)
+                        lead_message = self._lead_message(album_messages)
+                        stats["posts_found"] += 1
+                        article, created = self._create_article_from_message(source, entity, lead_message)
+                        if not created:
+                            stats["duplicates"] += 1
+                            continue
+                        media_candidates = await self._collect_media_candidates(client, source, album_messages)
+                        stats["media_found"] += len(media_candidates)
+                        stats["media_downloaded"] += sum(1 for item in media_candidates if item.local_path)
+                        pipeline.process_article(article, media_candidates)
+                        stats["media_selected"] += 1 if article.selected_media_id else 0
+                        stats["new_saved"] += 1
+                        self.db.commit()
+                except FloodWaitError as exc:
+                    wait_seconds = getattr(exc, "seconds", 0)
+                    stats["errors"].append({"source": source.title, "error": f"FloodWait:{wait_seconds}"})
+                    logger.warning("Telegram FloodWait for source %s: %s seconds", source.title, wait_seconds)
+                    await asyncio.sleep(min(wait_seconds, 60))
+                except RPCError as exc:
+                    stats["errors"].append({"source": source.title, "error": exc.__class__.__name__})
+                    logger.exception("Telegram RPC error for source %s", source.title)
+                except Exception as exc:
+                    stats["errors"].append({"source": source.title, "error": str(exc)})
+                    logger.exception("Telegram parser error for source %s", source.title)
+        finally:
+            await self.client_service.disconnect()
 
         return stats
 

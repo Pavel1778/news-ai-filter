@@ -12,7 +12,7 @@ TELEGRAM_SOURCES: list[dict] = [
     {"title": "Хабр", "username": "habr_com", "trust_score": 11.0, "language": "ru", "topics": ["technology", "ai"]},
     {"title": "Tproger", "username": "tproger", "trust_score": 10.0, "language": "ru", "topics": ["technology", "ai", "startups"]},
     {"title": "ForkLog", "username": "forklog", "trust_score": 10.0, "language": "ru", "topics": ["crypto"]},
-    {"title": "Bits.media", "username": "bits_media", "trust_score": 9.0, "language": "ru", "topics": ["crypto"]},
+    {"title": "Bits.media", "username": "bitsmedia", "trust_score": 9.0, "language": "ru", "topics": ["crypto"]},
     {"title": "Cointelegraph", "username": "cointelegraph", "trust_score": 10.0, "language": "en", "topics": ["crypto"]},
     {"title": "N+1", "username": "nplusone", "trust_score": 13.0, "language": "ru", "topics": ["science"]},
     {"title": "Naked Science", "username": "nakedscience", "trust_score": 11.0, "language": "ru", "topics": ["science"]},

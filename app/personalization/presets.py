@@ -50,9 +50,9 @@ FEED_PRESETS: dict[str, dict[str, Any]] = {
         "instruction": "криптовалюты, bitcoin, ethereum, блокчейн, биржи, регулирование, без хайпа",
         "source_usernames": [
             "forklog",
-            "bits_media",
+            "bitsmedia",
             "cointelegraph",
-            "rss_coindesk",
+            "rss_cryptoslate",
             "rss_cointelegraph",
             "rss_decrypt",
         ],

@@ -199,9 +199,9 @@ RSS_SOURCES: list[dict] = [
         "language": "en",
     },
     {
-        "title": "CoinDesk",
-        "username": "rss_coindesk",
-        "feed_url": "https://www.coindesk.com/arc/outboundfeeds/rss",
+        "title": "CryptoSlate",
+        "username": "rss_cryptoslate",
+        "feed_url": "https://cryptoslate.com/feed/",
         "trust_score": 11.0,
         "language": "en",
     },
