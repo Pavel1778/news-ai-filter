@@ -59,6 +59,7 @@ class Settings:
     translation_enabled: bool = _bool_env("TRANSLATION_ENABLED", True)
     translation_provider: str = os.getenv("TRANSLATION_PROVIDER", "google")
     translation_timeout_seconds: int = _int_env("TRANSLATION_TIMEOUT_SECONDS", 8)
+    translation_on_read_enabled: bool = _bool_env("TRANSLATION_ON_READ_ENABLED", False)
 
     @property
     def telegram_ready(self) -> bool:

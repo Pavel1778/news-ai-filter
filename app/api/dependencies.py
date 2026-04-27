@@ -77,18 +77,16 @@ def serialize_article(
     summary_size: str = "medium",
     personalization_reason: str | None = None,
 ) -> dict:
+    settings = get_settings()
     media = selected_media(article)
     related = cluster_articles or _related_articles(article)
     fact_check = basic_fact_check(article, related).as_dict()
     bullet_limit = {"short": 2, "medium": 4, "detailed": 6}.get(summary_size, 4)
-    display_summary = NewsSummarizer().summarize_many(
-        [item.clean_text for item in related],
-        mode=summary_size,
-    )
+    display_summary = article.summary or NewsSummarizer().summarize_many([article.clean_text], mode=summary_size)
     display_title = article.title
     display_clean_text = article.clean_text
     display_language = article.language
-    if article.language != "ru":
+    if settings.translation_on_read_enabled and article.language != "ru":
         translated = ArticleTranslator().translate_article(
             title=article.title,
             summary=article.summary or display_summary,

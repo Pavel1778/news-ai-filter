@@ -12,6 +12,7 @@ from app.personalization.presets import get_preset, infer_preset_from_instructio
 from app.personalization.user_profile_service import UserProfileService
 from app.processing.clickbait import is_clickbait
 from app.processing.similarity import CLUSTER_SIMILARITY_THRESHOLD, cosine_similarity, news_similarity
+from app.search.query_intent import QueryIntent, parse_query_intent
 from app.schemas.article import ArticleListResponse, ArticleRead
 from app.utils.text_utils import normalize_for_hash
 from app.utils.time_utils import period_start
@@ -38,6 +39,7 @@ def list_articles(
     db: Session = Depends(db_session),
 ) -> dict:
     preset_config = get_preset(preset)
+    intent = parse_query_intent(search or instruction)
     filters = [Article.status == "processed"]
     if topic:
         filters.append(Article.topic == topic)
@@ -66,24 +68,28 @@ def list_articles(
     if only_important:
         filters.append(Article.importance_score >= 45)
 
-    query = (
-        select(Article)
-        .options(
-            selectinload(Article.source),
-            selectinload(Article.media_assets),
+    load_options = [selectinload(Article.source), selectinload(Article.media_assets)]
+    if not search:
+        load_options.append(
             selectinload(Article.dedup_cluster)
             .selectinload(DedupCluster.articles)
-            .selectinload(Article.source),
+            .selectinload(Article.source)
         )
+    query = (
+        select(Article)
+        .options(*load_options)
         .where(and_(*filters))
         .order_by(Article.final_score.desc(), Article.published_at.desc())
         .limit(2000 if search else 500)
     )
     items = db.scalars(query).all()
-    clusters = cluster_feed_items(items)
     if search:
-        clusters = [cluster for cluster in clusters if _cluster_matches_search(cluster, search)]
-        clusters.sort(key=lambda cluster: _cluster_search_score(cluster, search), reverse=True)
+        items = [article for article in items if _article_matches_intent(article, intent)]
+        items.sort(key=lambda article: _article_intent_score(article, intent), reverse=True)
+    clusters = cluster_feed_items_fast(items) if search else cluster_feed_items(items)
+    if search:
+        clusters = [cluster for cluster in clusters if _cluster_matches_search(cluster, intent)]
+        clusters.sort(key=lambda cluster: _cluster_search_score(cluster, intent), reverse=True)
     if remove_clickbait:
         clusters = [
             cluster
@@ -100,7 +106,8 @@ def list_articles(
     if not source_id:
         clusters, personalization_reasons = profile_service.personalize_clusters(clusters)
     representatives = [cluster[0] for cluster in clusters]
-    representatives, decisions = NewsFilterService().filter_articles(representatives, instruction)
+    ai_instruction = None if search else instruction
+    representatives, decisions = NewsFilterService().filter_articles(representatives, ai_instruction)
     cluster_by_id = {cluster[0].id: cluster for cluster in clusters}
     paged = representatives[offset : offset + limit]
     return {
@@ -161,6 +168,25 @@ def cluster_feed_items(items: list[Article]) -> list[list[Article]]:
             cluster = [article]
             clusters.append(cluster)
             bucket.append(cluster)
+    for cluster in clusters:
+        cluster.sort(key=lambda item: item.final_score, reverse=True)
+    return sorted(clusters, key=lambda cluster: cluster[0].final_score, reverse=True)
+
+
+def cluster_feed_items_fast(items: list[Article]) -> list[list[Article]]:
+    clusters_by_key: dict[tuple[str, int], list[Article]] = {}
+    clusters: list[list[Article]] = []
+    for article in items:
+        if article.dedup_cluster_id:
+            key = ("cluster", article.dedup_cluster_id)
+        else:
+            key = ("article", article.id)
+        cluster = clusters_by_key.get(key)
+        if cluster is None:
+            cluster = []
+            clusters_by_key[key] = cluster
+            clusters.append(cluster)
+        cluster.append(article)
     for cluster in clusters:
         cluster.sort(key=lambda item: item.final_score, reverse=True)
     return sorted(clusters, key=lambda cluster: cluster[0].final_score, reverse=True)
@@ -305,16 +331,15 @@ def _preset_source_ids(db: Session, usernames: list[str]) -> list[int]:
     )
 
 
-def _cluster_matches_search(cluster: list[Article], search: str) -> bool:
-    tokens = _search_tokens(search)
+def _cluster_matches_search(cluster: list[Article], intent: QueryIntent) -> bool:
+    tokens = intent.tokens
     if not tokens:
-        return False
-    inferred_preset = get_preset(infer_preset_from_instruction(search))
-    if inferred_preset and len(tokens) <= 2:
-        return any(_article_matches_preset_scope(article, inferred_preset, tokens) for article in cluster)
+        return bool(intent.topics and any((article.topic or "") in intent.topics for article in cluster))
+    inferred_preset = get_preset(intent.preset or infer_preset_from_instruction(intent.raw))
+    if intent.broad and intent.topics:
+        return any(_article_matches_intent_scope(article, intent) for article in cluster)
     return any(
-        _article_search_score(article, tokens) >= _required_search_score(tokens)
-        or _article_matches_preset_scope(article, inferred_preset, tokens)
+        _article_matches_intent(article, intent, inferred_preset)
         for article in cluster
     )
 
@@ -334,11 +359,43 @@ def _article_matches_preset_scope(article: Article, preset_config: dict | None, 
     return source_username in source_usernames
 
 
-def _cluster_search_score(cluster: list[Article], search: str) -> int:
-    tokens = _search_tokens(search)
+def _cluster_search_score(cluster: list[Article], intent: QueryIntent) -> int:
+    return max((_article_intent_score(article, intent) for article in cluster), default=0)
+
+
+def _article_matches_intent(
+    article: Article,
+    intent: QueryIntent,
+    inferred_preset: dict | None = None,
+) -> bool:
+    tokens = intent.tokens
     if not tokens:
+        return _article_matches_intent_scope(article, intent)
+    if intent.broad and intent.topics:
+        return _article_matches_intent_scope(article, intent)
+    return (
+        _article_search_score(article, tokens) >= _required_search_score(tokens)
+        or _article_matches_intent_scope(article, intent)
+        or _article_matches_preset_scope(article, inferred_preset, tokens)
+    )
+
+
+def _article_intent_score(article: Article, intent: QueryIntent) -> int:
+    return _article_search_score(article, intent.tokens) + _intent_scope_score(article, intent)
+
+
+def _article_matches_intent_scope(article: Article, intent: QueryIntent) -> bool:
+    if not intent.topics:
+        return False
+    return (article.topic or "") in intent.topics
+
+
+def _intent_scope_score(article: Article, intent: QueryIntent) -> int:
+    if not intent.topics:
         return 0
-    return max((_article_search_score(article, tokens) for article in cluster), default=0)
+    if (article.topic or "") in intent.topics:
+        return 8 if intent.broad else 4
+    return 0
 
 
 def _article_search_score(article: Article, tokens: list[str]) -> int:

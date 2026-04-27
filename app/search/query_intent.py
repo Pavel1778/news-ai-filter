@@ -1,0 +1,175 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from app.utils.text_utils import normalize_for_hash
+
+
+@dataclass(slots=True)
+class QueryIntent:
+    raw: str
+    tokens: list[str]
+    preset: str | None = None
+    topics: set[str] = field(default_factory=set)
+    source_terms: set[str] = field(default_factory=set)
+    broad: bool = False
+
+
+STOP_WORDS = {
+    "про",
+    "что",
+    "как",
+    "это",
+    "для",
+    "или",
+    "новости",
+    "новость",
+    "найди",
+    "покажи",
+    "последние",
+    "свежие",
+    "главные",
+    "сегодня",
+    "сейчас",
+    "about",
+    "news",
+    "find",
+    "show",
+    "latest",
+    "the",
+    "and",
+    "for",
+    "with",
+    "без",
+    "исключи",
+    "убери",
+    "кроме",
+}
+
+NEGATIVE_MARKERS = {"без", "исключи", "убери", "кроме"}
+ALLOWED_SHORT = {"ai", "ии", "it", "vr", "ar", "ml"}
+
+TOPIC_ALIASES: dict[str, tuple[str, ...]] = {
+    "ai": ("ии", "ai", "нейросет", "openai", "chatgpt", "llm", "искусственный интеллект"),
+    "business": ("бизнес", "рынок", "банк", "банки", "акции", "инвест", "эконом", "business", "market", "stocks"),
+    "crypto": ("крипт", "bitcoin", "биткоин", "ethereum", "blockchain", "блокчейн", "binance"),
+    "politics": (
+        "политик",
+        "россия",
+        "россии",
+        "рф",
+        "госдум",
+        "правительств",
+        "президент",
+        "выбор",
+        "санкц",
+        "фронт",
+        "сво",
+        "украин",
+        "войн",
+        "world",
+        "trump",
+        "biden",
+    ),
+    "science": ("наук", "исслед", "космос", "медицин", "science", "space", "nasa"),
+    "startups": ("стартап", "startup", "venture", "funding", "founder"),
+    "technology": (
+        "айти",
+        "it",
+        "технолог",
+        "софт",
+        "программ",
+        "разработ",
+        "код",
+        "кибер",
+        "гаджет",
+        "apple",
+        "google",
+        "iphone",
+        "android",
+    ),
+    "games": ("игр", "gaming", "playstation", "xbox", "steam", "гейм", "nintendo", "mario", "sony"),
+}
+
+PRESET_TOPICS = {
+    "ai": {"ai"},
+    "business": {"business"},
+    "crypto": {"crypto"},
+    "politics": {"politics", "world", "local"},
+    "science": {"science"},
+    "startups": {"startups"},
+    "technology": {"technology", "ai", "startups"},
+    "games": {"games"},
+}
+
+GENERAL_TOPIC_TERMS = {
+    "ии",
+    "ai",
+    "айти",
+    "it",
+    "бизнес",
+    "крипта",
+    "крипто",
+    "политика",
+    "наука",
+    "стартапы",
+    "стартап",
+    "технологии",
+    "технология",
+    "игры",
+    "игра",
+}
+
+
+def parse_query_intent(query: str | None) -> QueryIntent:
+    raw = query or ""
+    normalized = normalize_for_hash(raw)
+    tokens = _query_tokens(normalized)
+    preset = _infer_preset(normalized)
+    topics = set(PRESET_TOPICS.get(preset or "", set()))
+    if "фронт" in normalized or "сво" in normalized or "украин" in normalized:
+        topics.update({"politics", "world"})
+    if "росси" in normalized or "россия" in normalized or "рф" in normalized:
+        topics.update({"politics", "world", "local"})
+    broad = _is_broad(normalized, tokens, preset)
+    return QueryIntent(raw=raw, tokens=tokens, preset=preset, topics=topics, broad=broad)
+
+
+def _query_tokens(normalized: str) -> list[str]:
+    tokens: list[str] = []
+    skip_negative_terms = 0
+    for token in normalized.split():
+        if token in NEGATIVE_MARKERS:
+            skip_negative_terms = 2
+            continue
+        if skip_negative_terms:
+            skip_negative_terms -= 1
+            continue
+        if (len(token) < 3 and token not in ALLOWED_SHORT) or token in STOP_WORDS:
+            continue
+        if token not in tokens:
+            tokens.append(token)
+    return tokens[:16]
+
+
+def _infer_preset(normalized: str) -> str | None:
+    words = set(normalized.split())
+    for preset, aliases in TOPIC_ALIASES.items():
+        if any(_alias_matches(alias, normalized, words) for alias in aliases):
+            return preset
+    return None
+
+
+def _alias_matches(alias: str, normalized: str, words: set[str]) -> bool:
+    if len(alias) <= 2:
+        return alias in words
+    return alias in normalized
+
+
+def _is_broad(normalized: str, tokens: list[str], preset: str | None) -> bool:
+    broad_markers = ("последн", "свеж", "главн", "сегодня", "сейчас", "новост")
+    if any(marker in normalized for marker in broad_markers) and (preset or len(tokens) <= 4):
+        return True
+    if preset and len(tokens) <= 2 and any(token in GENERAL_TOPIC_TERMS for token in tokens):
+        return True
+    return False
