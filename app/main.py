@@ -65,7 +65,7 @@ async def _ingest_loop(interval_seconds: int) -> None:
     while True:
         try:
             with SessionLocal() as db:
-                await IngestionLoader(db).run()
+                await IngestionLoader(db).run_all_presets()
         except Exception:
             pass
         await asyncio.sleep(max(interval_seconds, 30))
@@ -85,4 +85,3 @@ async def _processing_loop(interval_seconds: int, batch_size: int) -> None:
 @app.get("/", include_in_schema=False)
 def index() -> FileResponse:
     return FileResponse(Path(__file__).parent / "frontend" / "minimal_feed_page.html")
-

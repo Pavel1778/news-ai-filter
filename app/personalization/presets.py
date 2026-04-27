@@ -140,6 +140,10 @@ def list_presets() -> list[dict[str, Any]]:
     return [{"key": key, **deepcopy(value)} for key, value in FEED_PRESETS.items()]
 
 
+def ingest_preset_keys() -> list[str]:
+    return [key for key, preset in FEED_PRESETS.items() if preset.get("source_usernames")]
+
+
 def get_preset(key: str | None) -> dict[str, Any] | None:
     if not key:
         return None

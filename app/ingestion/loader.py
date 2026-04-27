@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.ingestion.parsers.telegram_parser import TelegramClientService, TelegramParser
 from app.ingestion.rss.rss_pipeline import RSSPipeline
-from app.personalization.presets import infer_preset_from_instruction, source_usernames_for_preset
+from app.personalization.presets import infer_preset_from_instruction, ingest_preset_keys, source_usernames_for_preset
 
 
 class IngestionLoader:
@@ -58,4 +58,40 @@ class IngestionLoader:
             "media_downloaded": rss_stats.get("media_downloaded", 0) + (telegram_stats or {}).get("media_downloaded", 0),
             "media_selected": rss_stats.get("media_selected", 0) + (telegram_stats or {}).get("media_selected", 0),
             "errors": [*rss_stats.get("errors", []), *(telegram_stats or {}).get("errors", [])],
+        }
+
+    async def run_all_presets(self, limit: int | None = None) -> dict:
+        preset_stats: dict[str, dict] = {}
+        totals = {
+            "sources": 0,
+            "posts_found": 0,
+            "new_saved": 0,
+            "raw_saved": 0,
+            "queued_processing": 0,
+            "duplicates": 0,
+            "media_found": 0,
+            "media_downloaded": 0,
+            "media_selected": 0,
+            "errors": [],
+        }
+        for preset in ingest_preset_keys():
+            stats = await self.run(limit=limit, preset=preset)
+            preset_stats[preset] = stats
+            for key in (
+                "sources",
+                "posts_found",
+                "new_saved",
+                "raw_saved",
+                "queued_processing",
+                "duplicates",
+                "media_found",
+                "media_downloaded",
+                "media_selected",
+            ):
+                totals[key] += stats.get(key, 0)
+            totals["errors"].extend(stats.get("errors", []))
+        return {
+            "mode": "all_presets",
+            "presets": preset_stats,
+            **totals,
         }

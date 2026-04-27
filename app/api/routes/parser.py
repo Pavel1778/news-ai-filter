@@ -34,6 +34,8 @@ async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depe
     preset = payload.preset if payload else None
     instruction = payload.instruction if payload else None
     source_usernames = payload.source_usernames if payload else None
+    if not preset and not instruction and not source_usernames:
+        return await IngestionLoader(db).run_all_presets(limit=limit)
     return await IngestionLoader(db).run(
         limit=limit,
         preset=preset,
