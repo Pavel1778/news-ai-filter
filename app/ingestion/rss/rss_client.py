@@ -18,31 +18,50 @@ class ImageProbe:
 class RSSClient:
     def __init__(self, timeout: float = 12.0) -> None:
         self.timeout = timeout
+        self._client: httpx.AsyncClient | None = None
 
-    async def fetch(self, url: str) -> bytes:
-        async with httpx.AsyncClient(
+    async def __aenter__(self) -> "RSSClient":
+        self._client = httpx.AsyncClient(
             timeout=self.timeout,
             follow_redirects=True,
             headers={"User-Agent": "NewsAIFilterMVP/0.1"},
-        ) as client:
-            response = await client.get(url)
-            response.raise_for_status()
-            return response.content
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+        )
+        return self
+
+    async def __aexit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        if self._client is not None:
+            await self._client.aclose()
+            self._client = None
+
+    async def fetch(self, url: str) -> bytes:
+        response = await self._get(url)
+        response.raise_for_status()
+        return response.content
 
     async def probe_image(self, url: str) -> ImageProbe:
         headers = {"User-Agent": "NewsAIFilterMVP/0.1", "Range": "bytes=0-65535"}
-        async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=True, headers=headers) as client:
-            try:
-                response = await client.get(url)
-                response.raise_for_status()
-            except httpx.HTTPError:
-                return ImageProbe()
+        try:
+            response = await self._get(url, headers=headers)
+            response.raise_for_status()
+        except httpx.HTTPError:
+            return ImageProbe()
 
         content_type = response.headers.get("content-type", "").split(";")[0].lower() or None
         content_length = response.headers.get("content-length")
         file_size = int(content_length) if content_length and content_length.isdigit() else None
         width, height = parse_image_dimensions(response.content)
         return ImageProbe(width=width, height=height, file_size=file_size, mime_type=content_type)
+
+    async def _get(self, url: str, headers: dict[str, str] | None = None) -> httpx.Response:
+        if self._client is not None:
+            return await self._client.get(url, headers=headers)
+        async with httpx.AsyncClient(
+            timeout=self.timeout,
+            follow_redirects=True,
+            headers={"User-Agent": "NewsAIFilterMVP/0.1"},
+        ) as client:
+            return await client.get(url, headers=headers)
 
 
 def parse_image_dimensions(data: bytes) -> tuple[int | None, int | None]:

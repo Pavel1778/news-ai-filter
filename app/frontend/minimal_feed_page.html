@@ -834,7 +834,7 @@
       if (selectedPreset && activeSearch && activeSearch === selectedPresetInstruction) {
         activeSearch = "";
         localStorage.removeItem("pixelnews:search");
-        await runParser();
+        await loadFeed();
         return;
       }
       localStorage.setItem("pixelnews:search", activeSearch);
@@ -844,10 +844,8 @@
         periodEl.value = "all";
         localStorage.removeItem("pixelnews:preset");
         renderPresetButtons();
-        await runParser();
-      } else {
-        await loadFeed();
       }
+      await loadFeed();
     }
 
     async function handleArticleAction(id, action) {

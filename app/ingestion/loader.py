@@ -51,6 +51,8 @@ class IngestionLoader:
             "sources": rss_stats.get("sources", 0) + (telegram_stats or {}).get("sources", 0),
             "posts_found": rss_stats.get("posts_found", 0) + (telegram_stats or {}).get("posts_found", 0),
             "new_saved": rss_stats.get("new_saved", 0) + (telegram_stats or {}).get("new_saved", 0),
+            "raw_saved": rss_stats.get("raw_saved", 0) + (telegram_stats or {}).get("raw_saved", 0),
+            "queued_processing": rss_stats.get("queued_processing", 0) + (telegram_stats or {}).get("queued_processing", 0),
             "duplicates": rss_stats.get("duplicates", 0) + (telegram_stats or {}).get("duplicates", 0),
             "media_found": rss_stats.get("media_found", 0) + (telegram_stats or {}).get("media_found", 0),
             "media_downloaded": rss_stats.get("media_downloaded", 0) + (telegram_stats or {}).get("media_downloaded", 0),

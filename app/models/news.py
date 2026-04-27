@@ -47,6 +47,7 @@ class Article(Base):
     raw_text: Mapped[str] = mapped_column(Text, default="", nullable=False)
     clean_text: Mapped[str] = mapped_column(Text, default="", nullable=False)
     summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    raw_payload: Mapped[str] = mapped_column(Text, default="", nullable=False)
     language: Mapped[str] = mapped_column(String(16), default="ru", nullable=False)
     topic: Mapped[str] = mapped_column(String(64), default="other", nullable=False, index=True)
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
@@ -98,4 +99,3 @@ class MediaAsset(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     article = relationship("Article", back_populates="media_assets")
-

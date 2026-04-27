@@ -46,6 +46,11 @@ class Settings:
     demo_data_enabled: bool = _bool_env("DEMO_DATA_ENABLED", True)
 
     parser_run_min_interval_seconds: int = _int_env("PARSER_RUN_MIN_INTERVAL_SECONDS", 10)
+    background_ingest_enabled: bool = _bool_env("BACKGROUND_INGEST_ENABLED", True)
+    background_ingest_interval_seconds: int = _int_env("BACKGROUND_INGEST_INTERVAL_SECONDS", 300)
+    background_process_enabled: bool = _bool_env("BACKGROUND_PROCESS_ENABLED", True)
+    background_process_interval_seconds: int = _int_env("BACKGROUND_PROCESS_INTERVAL_SECONDS", 30)
+    background_process_batch_size: int = _int_env("BACKGROUND_PROCESS_BATCH_SIZE", 20)
     ai_filter_provider: str = os.getenv("AI_FILTER_PROVIDER", "rule_based")
     ai_filter_api_key: str | None = os.getenv("AI_FILTER_API_KEY") or None
     ai_filter_base_url: str = os.getenv("AI_FILTER_BASE_URL", "http://127.0.0.1:11434")

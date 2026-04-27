@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+from contextlib import suppress
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -13,6 +15,7 @@ from app.config import get_settings
 from app.core.db import SessionLocal, init_db
 from app.ingestion.loader import IngestionLoader
 from app.models.news import Article
+from app.processing.background_worker import BackgroundArticleProcessor
 
 
 @asynccontextmanager
@@ -24,7 +27,24 @@ async def lifespan(app: FastAPI):
             has_articles = db.scalar(select(Article.id).limit(1))
             if not has_articles:
                 await IngestionLoader(db).run()
+    tasks: list[asyncio.Task] = []
+    if settings.background_ingest_enabled:
+        tasks.append(asyncio.create_task(_ingest_loop(settings.background_ingest_interval_seconds)))
+    if settings.background_process_enabled:
+        tasks.append(
+            asyncio.create_task(
+                _processing_loop(
+                    settings.background_process_interval_seconds,
+                    settings.background_process_batch_size,
+                )
+            )
+        )
     yield
+    for task in tasks:
+        task.cancel()
+    for task in tasks:
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 app = FastAPI(title="News AI Filter MVP", version="0.1.0", lifespan=lifespan)
@@ -40,8 +60,29 @@ app.include_router(onboarding.router)
 app.include_router(health.router)
 
 
+async def _ingest_loop(interval_seconds: int) -> None:
+    await asyncio.sleep(3)
+    while True:
+        try:
+            with SessionLocal() as db:
+                await IngestionLoader(db).run()
+        except Exception:
+            pass
+        await asyncio.sleep(max(interval_seconds, 30))
+
+
+async def _processing_loop(interval_seconds: int, batch_size: int) -> None:
+    await asyncio.sleep(6)
+    while True:
+        try:
+            with SessionLocal() as db:
+                await BackgroundArticleProcessor(db).process_pending(limit=batch_size)
+        except Exception:
+            pass
+        await asyncio.sleep(max(interval_seconds, 5))
+
+
 @app.get("/", include_in_schema=False)
 def index() -> FileResponse:
     return FileResponse(Path(__file__).parent / "frontend" / "minimal_feed_page.html")
-
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import json
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -19,7 +20,6 @@ from app.ingestion.rss.rss_sources import RSS_SOURCES
 from app.models.news import Article
 from app.models.source import Source
 from app.processing.media_selector import MediaCandidate
-from app.processing.pipeline import ProcessingPipeline
 from app.utils.logger import get_logger
 from app.utils.text_utils import normalize_spaces, stable_text_hash
 
@@ -60,6 +60,8 @@ class RSSPipeline:
             "sources": len(sources),
             "posts_found": 0,
             "new_saved": 0,
+            "raw_saved": 0,
+            "queued_processing": 0,
             "duplicates": 0,
             "media_found": 0,
             "media_downloaded": 0,
@@ -67,32 +69,49 @@ class RSSPipeline:
             "errors": [],
             "mode": "rss",
         }
-        pipeline = ProcessingPipeline(self.db)
 
-        for source in sources:
-            feed_url = source.invite_link
-            if not feed_url:
-                continue
-            try:
-                xml_bytes = await self.client.fetch(feed_url)
-                items = self.parse_feed(xml_bytes)[:limit]
-                stats["posts_found"] += len(items)
-                for item in items:
-                    article, created = self._create_article(source, item)
-                    if not created:
-                        stats["duplicates"] += 1
-                        continue
-                    candidates = await self._media_candidates(source, item, article.telegram_message_id)
-                    stats["media_found"] += len(candidates)
-                    pipeline.process_article(article, candidates)
-                    stats["media_selected"] += 1 if article.selected_media_id else 0
-                    stats["new_saved"] += 1
-                    self.db.commit()
-            except Exception as exc:
-                self.db.rollback()
-                stats["errors"].append({"source": source.title, "error": str(exc)})
-                logger.exception("RSS ingestion failed for %s", source.title)
+        async with self.client:
+            for source in sources:
+                await self._ingest_source(source, limit, stats)
         return stats
+
+    async def _ingest_source(self, source: Source, limit: int, stats: dict[str, Any]) -> None:
+        feed_url = source.invite_link
+        if not feed_url:
+            return
+        try:
+            xml_bytes = await self.client.fetch(feed_url)
+            items = self.parse_feed(xml_bytes)[:limit]
+            last_parsed_at = _as_utc(source.last_parsed_at)
+            if last_parsed_at:
+                items = [item for item in items if _as_utc(item.published_at) > last_parsed_at]
+            stats["posts_found"] += len(items)
+            newest_at = last_parsed_at
+            newest_message_id = source.last_message_id or 0
+            created_articles: list[Article] = []
+            for item in items:
+                article, created = self._create_article(source, item)
+                if not created:
+                    stats["duplicates"] += 1
+                    continue
+                created_articles.append(article)
+                item_published_at = _as_utc(item.published_at)
+                newest_at = max(newest_at, item_published_at) if newest_at else item_published_at
+                newest_message_id = max(newest_message_id, article.telegram_message_id or 0)
+                stats["media_found"] += min(len(item.media_urls), 4)
+            if created_articles:
+                stats["new_saved"] += len(created_articles)
+                stats["raw_saved"] += len(created_articles)
+                stats["queued_processing"] += len(created_articles)
+            if newest_at:
+                source.last_parsed_at = newest_at
+            if newest_message_id:
+                source.last_message_id = newest_message_id
+            self.db.commit()
+        except Exception as exc:
+            self.db.rollback()
+            stats["errors"].append({"source": source.title, "error": str(exc)})
+            logger.exception("RSS ingestion failed for %s", source.title)
 
     def ensure_default_sources(self) -> None:
         changed = False
@@ -174,6 +193,7 @@ class RSSPipeline:
             raw_text=raw_text,
             clean_text="",
             summary="",
+            raw_payload=json.dumps({"media_urls": item.media_urls[:4], "external_id": item.external_id}, ensure_ascii=False),
             language=source.language,
             published_at=item.published_at,
             views_count=0,
@@ -262,6 +282,14 @@ def _parse_datetime(value: str | None) -> datetime:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
     return parsed.astimezone(UTC)
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 def _extract_media_urls(item: ET.Element, html_description: str = "") -> list[str]:

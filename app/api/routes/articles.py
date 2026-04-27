@@ -310,6 +310,8 @@ def _cluster_matches_search(cluster: list[Article], search: str) -> bool:
     if not tokens:
         return False
     inferred_preset = get_preset(infer_preset_from_instruction(search))
+    if inferred_preset and len(tokens) <= 2:
+        return any(_article_matches_preset_scope(article, inferred_preset, tokens) for article in cluster)
     return any(
         _article_search_score(article, tokens) >= _required_search_score(tokens)
         or _article_matches_preset_scope(article, inferred_preset, tokens)
@@ -322,7 +324,7 @@ def _article_matches_search(article: Article, tokens: list[str]) -> bool:
 
 
 def _article_matches_preset_scope(article: Article, preset_config: dict | None, tokens: list[str]) -> bool:
-    if not preset_config or len(tokens) < 4:
+    if not preset_config:
         return False
     topics = list(preset_config.get("topics") or [])
     source_usernames = set(preset_config.get("source_usernames") or [])

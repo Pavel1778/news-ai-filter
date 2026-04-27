@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,6 +30,14 @@ except Exception:  # pragma: no cover - exercised when dependency is absent.
 
 logger = get_logger(__name__)
 _LAST_PHONE_CODE_HASH: str | None = None
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 @dataclass(slots=True)
@@ -143,14 +152,14 @@ class TelegramParser:
             "sources": len(sources),
             "posts_found": 0,
             "new_saved": 0,
+            "raw_saved": 0,
+            "queued_processing": 0,
             "duplicates": 0,
             "media_found": 0,
             "media_downloaded": 0,
             "media_selected": 0,
             "errors": [],
         }
-        pipeline = ProcessingPipeline(self.db)
-
         client = await self.client_service.ensure_authorized_client()
         try:
             for source in sources:
@@ -159,8 +168,13 @@ class TelegramParser:
                     continue
                 try:
                     entity = await client.get_entity(identifier)
-                    messages = [message async for message in client.iter_messages(entity, limit=limit)]
+                    iter_kwargs = {"limit": limit}
+                    if source.last_message_id:
+                        iter_kwargs["min_id"] = source.last_message_id
+                    messages = [message async for message in client.iter_messages(entity, **iter_kwargs)]
                     processed_groups: set[str] = set()
+                    newest_message_id = source.last_message_id or 0
+                    newest_at = _as_utc(source.last_parsed_at)
                     for message in messages:
                         grouped_id = str(getattr(message, "grouped_id", "") or "")
                         if grouped_id and grouped_id in processed_groups:
@@ -178,13 +192,20 @@ class TelegramParser:
                         if not created:
                             stats["duplicates"] += 1
                             continue
-                        media_candidates = await self._collect_media_candidates(client, source, album_messages)
-                        stats["media_found"] += len(media_candidates)
-                        stats["media_downloaded"] += sum(1 for item in media_candidates if item.local_path)
-                        pipeline.process_article(article, media_candidates)
-                        stats["media_selected"] += 1 if article.selected_media_id else 0
+                        stats["media_found"] += self._count_image_candidates(album_messages)
                         stats["new_saved"] += 1
-                        self.db.commit()
+                        stats["raw_saved"] += 1
+                        stats["queued_processing"] += 1
+                        newest_message_id = max(newest_message_id, int(getattr(lead_message, "id", 0) or 0))
+                        published_at = getattr(lead_message, "date", None)
+                        if published_at:
+                            published_at = _as_utc(published_at)
+                            newest_at = max(newest_at, published_at) if newest_at else published_at
+                    if newest_message_id:
+                        source.last_message_id = newest_message_id
+                    if newest_at:
+                        source.last_parsed_at = newest_at
+                    self.db.commit()
                 except FloodWaitError as exc:
                     wait_seconds = getattr(exc, "seconds", 0)
                     stats["errors"].append({"source": source.title, "error": f"FloodWait:{wait_seconds}"})
@@ -263,6 +284,13 @@ class TelegramParser:
             raw_text=raw_text,
             clean_text="",
             summary="",
+            raw_payload=json.dumps(
+                {
+                    "telegram_grouped_id": str(getattr(message, "grouped_id", "") or ""),
+                    "has_media": bool(getattr(message, "media", None)),
+                },
+                ensure_ascii=False,
+            ),
             language=source.language,
             published_at=published_at,
             views_count=int(getattr(message, "views", 0) or 0),
@@ -275,6 +303,26 @@ class TelegramParser:
         self.db.add(article)
         self.db.flush()
         return article, True
+
+    def _count_image_candidates(self, messages: list[Any]) -> int:
+        count = 0
+        for message in messages:
+            media = getattr(message, "media", None)
+            if not media:
+                continue
+            document = getattr(media, "document", None)
+            photo = getattr(media, "photo", None) or getattr(message, "photo", None)
+            mime_type = getattr(document, "mime_type", None) if document else "image/jpeg" if photo else None
+            media_kind = self._media_kind(message, document, photo, mime_type)
+            width, height = self._extract_dimensions(document, photo)
+            if (
+                mime_type in {"image/jpeg", "image/png", "image/webp"}
+                and media_kind not in {"sticker", "gif", "video", "video_thumbnail"}
+                and (width or 0) >= self.settings.min_image_width
+                and (height or 0) >= self.settings.min_image_height
+            ):
+                count += 1
+        return count
 
     async def _collect_media_candidates(
         self,
