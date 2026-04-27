@@ -5,16 +5,25 @@ import re
 
 CLICKBAIT_PHRASES = (
     "вы не поверите",
+    "you won't believe",
     "шок",
+    "shocking",
     "сенсация",
+    "bombshell",
     "срочно!!!",
+    "breaking!!!",
     "взорвал сеть",
+    "breaks the internet",
     "никто не ожидал",
+    "nobody expected",
     "раскрыт секрет",
+    "secret revealed",
     "назван простой способ",
+    "one simple trick",
     "это изменит все",
+    "this changes everything",
 )
-VAGUE_MARKERS = ("этот", "эта", "эти", "такой", "такое", "вот что", "в сети")
+VAGUE_MARKERS = ("этот", "эта", "эти", "такой", "такое", "вот что", "в сети", "this", "these", "what happened")
 
 
 def clickbait_score(title: str, text: str = "") -> int:
@@ -29,9 +38,9 @@ def clickbait_score(title: str, text: str = "") -> int:
         letters = sum(1 for char in title if char.isalpha())
         if letters and uppercase / letters > 0.65:
             score += 20
-    if re.search(r"\b\d+\s+(?:причин|способов|фактов)\b", title.lower()):
+    if re.search(r"\b\d+\s+(?:причин|способов|фактов|reasons|ways|facts)\b", title.lower()):
         score += 12
-    if len(title) < 28 and any(marker in payload for marker in ("срочно", "шок", "ужас")):
+    if len(title) < 28 and any(marker in payload for marker in ("срочно", "шок", "ужас", "breaking", "shocking")):
         score += 14
     return min(100, score)
 

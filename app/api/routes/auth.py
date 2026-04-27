@@ -11,6 +11,7 @@ router = APIRouter(prefix="/auth/telegram", tags=["telegram-auth"])
 
 class TelegramCodeConfirm(BaseModel):
     code: str = Field(min_length=2, max_length=32)
+    password: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 @router.post("/start")
@@ -26,10 +27,9 @@ async def telegram_auth_start() -> dict:
 
 @router.post("/confirm")
 async def telegram_auth_confirm(payload: TelegramCodeConfirm) -> dict:
-    state = await TelegramClientService().confirm_auth(payload.code)
+    state = await TelegramClientService().confirm_auth(payload.code, payload.password)
     return {
         "configured": state.configured,
         "authorized": state.authorized,
         "message": state.message,
     }
-

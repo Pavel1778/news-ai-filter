@@ -17,6 +17,9 @@ _last_parser_run: float = 0
 
 class ParserRunRequest(BaseModel):
     limit: int | None = Field(default=None, ge=1, le=100)
+    preset: str | None = Field(default=None, max_length=64)
+    instruction: str | None = Field(default=None, max_length=500)
+    source_usernames: list[str] | None = Field(default=None, max_length=50)
 
 
 @router.post("/run")
@@ -28,5 +31,12 @@ async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depe
         raise HTTPException(status_code=429, detail="Parser run is rate limited")
     _last_parser_run = now
     limit = payload.limit if payload else None
-    return await IngestionLoader(db).run(limit=limit)
-
+    preset = payload.preset if payload else None
+    instruction = payload.instruction if payload else None
+    source_usernames = payload.source_usernames if payload else None
+    return await IngestionLoader(db).run(
+        limit=limit,
+        preset=preset,
+        instruction=instruction,
+        source_usernames=source_usernames,
+    )

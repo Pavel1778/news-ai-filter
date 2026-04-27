@@ -28,6 +28,7 @@ except Exception:  # pragma: no cover - exercised when dependency is absent.
 
 
 logger = get_logger(__name__)
+_LAST_PHONE_CODE_HASH: str | None = None
 
 
 @dataclass(slots=True)
@@ -64,6 +65,7 @@ class TelegramClientService:
         return self._client
 
     async def start_auth(self) -> TelegramAuthState:
+        global _LAST_PHONE_CODE_HASH
         if not self.is_configured():
             return TelegramAuthState(False, False, message="Telegram credentials are not configured")
         client = self._get_client()
@@ -72,6 +74,7 @@ class TelegramClientService:
             return TelegramAuthState(True, True, message="Telegram account is already authorized")
         sent = await client.send_code_request(self.settings.telegram_phone)
         self._phone_code_hash = sent.phone_code_hash
+        _LAST_PHONE_CODE_HASH = sent.phone_code_hash
         return TelegramAuthState(
             True,
             False,
@@ -79,21 +82,28 @@ class TelegramClientService:
             message=f"Code sent to {self.settings.masked_phone}",
         )
 
-    async def confirm_auth(self, code: str) -> TelegramAuthState:
+    async def confirm_auth(self, code: str, password: str | None = None) -> TelegramAuthState:
+        global _LAST_PHONE_CODE_HASH
         if not self.is_configured():
             return TelegramAuthState(False, False, message="Telegram credentials are not configured")
         client = self._get_client()
         await client.connect()
+        if await client.is_user_authorized():
+            return TelegramAuthState(True, True, message="Telegram account is already authorized")
+        phone_code_hash = self._phone_code_hash or _LAST_PHONE_CODE_HASH
+        if not phone_code_hash:
+            return TelegramAuthState(True, False, message="Telegram auth must be started before code confirmation")
         try:
             await client.sign_in(
                 self.settings.telegram_phone,
                 code,
-                phone_code_hash=self._phone_code_hash,
+                phone_code_hash=phone_code_hash,
             )
         except SessionPasswordNeededError:
-            if not self.settings.telegram_password:
+            telegram_password = password or self.settings.telegram_password
+            if not telegram_password:
                 return TelegramAuthState(True, False, message="Telegram 2FA password is required")
-            await client.sign_in(password=self.settings.telegram_password)
+            await client.sign_in(password=telegram_password)
         return TelegramAuthState(True, True, message="Telegram account authorized")
 
     async def ensure_authorized_client(self) -> Any:
@@ -110,12 +120,17 @@ class TelegramParser:
         self.settings = settings or get_settings()
         self.client_service = TelegramClientService(self.settings)
 
-    async def run(self, limit: int | None = None) -> dict[str, Any]:
+    async def run(
+        self,
+        limit: int | None = None,
+        source_usernames: list[str] | None = None,
+    ) -> dict[str, Any]:
         limit = min(limit or self.settings.parser_limit_per_source, self.settings.parser_limit_per_source)
         self.ensure_default_sources()
-        sources = self.db.scalars(
-            select(Source).where(Source.type == "telegram").where(Source.is_active.is_(True))
-        ).all()
+        query = select(Source).where(Source.type == "telegram").where(Source.is_active.is_(True))
+        if source_usernames:
+            query = query.where(Source.username.in_(source_usernames))
+        sources = self.db.scalars(query).all()
 
         if not self.client_service.is_configured():
             return self._seed_demo_data(sources)

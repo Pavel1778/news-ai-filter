@@ -802,7 +802,11 @@
         const response = await fetch("/parser/run", {
           method: "POST",
           headers: {"content-type": "application/json"},
-          body: JSON.stringify({})
+          body: JSON.stringify({
+            limit: 25,
+            preset: selectedPreset || null,
+            instruction: instructionEl.value.trim() || null
+          })
         });
         const payload = await response.json();
         statusEl.textContent = response.ok ? `+${payload.new_saved}` : (payload.detail || "ошибка");

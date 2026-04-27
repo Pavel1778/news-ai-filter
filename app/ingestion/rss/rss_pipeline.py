@@ -44,11 +44,16 @@ class RSSPipeline:
         self.db = db
         self.client = client or RSSClient()
 
-    async def run(self, limit: int | None = None) -> dict[str, Any]:
+    async def run(
+        self,
+        limit: int | None = None,
+        source_usernames: list[str] | None = None,
+    ) -> dict[str, Any]:
         self.ensure_default_sources()
-        sources = self.db.scalars(
-            select(Source).where(Source.type == "rss").where(Source.is_active.is_(True))
-        ).all()
+        query = select(Source).where(Source.type == "rss").where(Source.is_active.is_(True))
+        if source_usernames:
+            query = query.where(Source.username.in_(source_usernames))
+        sources = self.db.scalars(query).all()
         limit = limit or 20
         stats: dict[str, Any] = {
             "sources": len(sources),
