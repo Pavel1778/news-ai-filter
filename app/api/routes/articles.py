@@ -77,12 +77,13 @@ def list_articles(
         )
         .where(and_(*filters))
         .order_by(Article.final_score.desc(), Article.published_at.desc())
-        .limit(500)
+        .limit(2000 if search else 500)
     )
     items = db.scalars(query).all()
     clusters = cluster_feed_items(items)
     if search:
         clusters = [cluster for cluster in clusters if _cluster_matches_search(cluster, search)]
+        clusters.sort(key=lambda cluster: _cluster_search_score(cluster, search), reverse=True)
     if remove_clickbait:
         clusters = [
             cluster
@@ -307,29 +308,56 @@ def _preset_source_ids(db: Session, usernames: list[str]) -> list[int]:
 def _cluster_matches_search(cluster: list[Article], search: str) -> bool:
     tokens = _search_tokens(search)
     if not tokens:
-        return True
-    return any(_article_matches_search(article, tokens) for article in cluster)
+        return False
+    return any(_article_search_score(article, tokens) >= _required_search_score(tokens) for article in cluster)
 
 
 def _article_matches_search(article: Article, tokens: list[str]) -> bool:
+    return _article_search_score(article, tokens) >= _required_search_score(tokens)
+
+
+def _cluster_search_score(cluster: list[Article], search: str) -> int:
+    tokens = _search_tokens(search)
+    if not tokens:
+        return 0
+    return max((_article_search_score(article, tokens) for article in cluster), default=0)
+
+
+def _article_search_score(article: Article, tokens: list[str]) -> int:
     source_title = article.source.title if article.source else ""
-    payload = normalize_for_hash(
-        " ".join(
-            [
-                article.title,
-                article.summary,
-                article.clean_text,
-                article.topic,
-                source_title,
-            ]
-        )
-    )
-    if not payload:
-        return False
-    matches = sum(1 for token in tokens if token in payload)
-    if len(tokens) <= 2:
-        return matches >= 1
-    return matches >= max(2, len(tokens) // 2)
+    fields = {
+        "title": normalize_for_hash(article.title),
+        "summary": normalize_for_hash(article.summary),
+        "text": normalize_for_hash(article.clean_text),
+        "topic": normalize_for_hash(article.topic),
+        "source": normalize_for_hash(source_title),
+    }
+    field_words = {name: set(value.split()) for name, value in fields.items()}
+    score = 0
+    for token in tokens:
+        if _token_in_field(token, fields["title"], field_words["title"]):
+            score += 5
+        if _token_in_field(token, fields["summary"], field_words["summary"]):
+            score += 3
+        if _token_in_field(token, fields["text"], field_words["text"]):
+            score += 2
+        if _token_in_field(token, fields["topic"], field_words["topic"]):
+            score += 3
+        if _token_in_field(token, fields["source"], field_words["source"]):
+            score += 1
+    return score
+
+
+def _token_in_field(token: str, field: str, words: set[str]) -> bool:
+    if len(token) <= 2:
+        return token in words
+    return token in field
+
+
+def _required_search_score(tokens: list[str]) -> int:
+    if len(tokens) <= 1:
+        return 3
+    return max(4, len(tokens) * 2)
 
 
 def _search_tokens(search: str) -> list[str]:
@@ -354,8 +382,9 @@ def _search_tokens(search: str) -> list[str]:
         "with",
     }
     tokens = []
+    allowed_short = {"ai", "ии", "vr", "ar", "ml"}
     for token in normalize_for_hash(search).split():
-        if len(token) < 3 or token in stop_words:
+        if (len(token) < 3 and token not in allowed_short) or token in stop_words:
             continue
         if token not in tokens:
             tokens.append(token)

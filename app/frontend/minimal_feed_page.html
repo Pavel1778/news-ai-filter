@@ -263,6 +263,12 @@
       font-size: 12px;
       line-height: 1.35;
     }
+    .chips,
+    .meta,
+    .ai-note,
+    .reason {
+      display: none !important;
+    }
     .actions {
       margin-top: 12px;
       justify-content: space-between;
@@ -683,8 +689,8 @@
       const theses = (article.bullet_points || [article.summary]).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
       const description = escapeHtml(article.summary || (article.bullet_points || [])[0] || "");
       const favText = favorites.includes(article.id) ? "Сохранено" : "Сохранить";
-      const aiNote = article.ai_filter_reason ? `<div class="ai-note">${escapeHtml(article.ai_filter_reason)}</div>` : "";
-      const reason = article.why_in_feed ? `<div class="reason">${escapeHtml(article.why_in_feed)}</div>` : "";
+      const aiNote = "";
+      const reason = "";
       return `
         <article class="article">
           ${image}
@@ -827,6 +833,7 @@
       if (activeSearch) {
         selectedPreset = "";
         topicEl.value = "";
+        periodEl.value = "all";
         localStorage.removeItem("pixelnews:preset");
         renderPresetButtons();
         await runParser();

@@ -15,8 +15,11 @@ data/normalized/*
 data/processed/*
 data/embeddings/*
 data/*.db
+data/*.db-journal
 data/*.sqlite
+data/*.sqlite-journal
 data/*.sqlite3
+data/*.sqlite3-journal
 data/user_profile.json
 !data/raw/.gitkeep
 !data/normalized/.gitkeep
