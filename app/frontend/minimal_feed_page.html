@@ -829,6 +829,14 @@
     async function runSearch() {
       syncInstruction("top");
       activeSearch = instructionEl.value.trim();
+      const selectedPresetConfig = presets.find((item) => item.key === selectedPreset);
+      const selectedPresetInstruction = (selectedPresetConfig?.instruction || "").trim();
+      if (selectedPreset && activeSearch && activeSearch === selectedPresetInstruction) {
+        activeSearch = "";
+        localStorage.removeItem("pixelnews:search");
+        await runParser();
+        return;
+      }
       localStorage.setItem("pixelnews:search", activeSearch);
       if (activeSearch) {
         selectedPreset = "";

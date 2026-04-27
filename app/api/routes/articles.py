@@ -8,7 +8,7 @@ from app.api.dependencies import db_session, serialize_article
 from app.ai.news_filter import NewsFilterService
 from app.models.news import Article, DedupCluster
 from app.models.source import Source
-from app.personalization.presets import get_preset
+from app.personalization.presets import get_preset, infer_preset_from_instruction
 from app.personalization.user_profile_service import UserProfileService
 from app.processing.clickbait import is_clickbait
 from app.processing.similarity import CLUSTER_SIMILARITY_THRESHOLD, cosine_similarity, news_similarity
@@ -309,11 +309,27 @@ def _cluster_matches_search(cluster: list[Article], search: str) -> bool:
     tokens = _search_tokens(search)
     if not tokens:
         return False
-    return any(_article_search_score(article, tokens) >= _required_search_score(tokens) for article in cluster)
+    inferred_preset = get_preset(infer_preset_from_instruction(search))
+    return any(
+        _article_search_score(article, tokens) >= _required_search_score(tokens)
+        or _article_matches_preset_scope(article, inferred_preset, tokens)
+        for article in cluster
+    )
 
 
 def _article_matches_search(article: Article, tokens: list[str]) -> bool:
     return _article_search_score(article, tokens) >= _required_search_score(tokens)
+
+
+def _article_matches_preset_scope(article: Article, preset_config: dict | None, tokens: list[str]) -> bool:
+    if not preset_config or len(tokens) < 4:
+        return False
+    topics = list(preset_config.get("topics") or [])
+    source_usernames = set(preset_config.get("source_usernames") or [])
+    source_username = article.source.username if article.source else ""
+    if topics:
+        return article.topic == topics[0]
+    return source_username in source_usernames
 
 
 def _cluster_search_score(cluster: list[Article], search: str) -> int:
@@ -339,7 +355,7 @@ def _article_search_score(article: Article, tokens: list[str]) -> int:
             score += 5
         if _token_in_field(token, fields["summary"], field_words["summary"]):
             score += 3
-        if _token_in_field(token, fields["text"], field_words["text"]):
+        if len(token) > 2 and _token_in_field(token, fields["text"], field_words["text"]):
             score += 2
         if _token_in_field(token, fields["topic"], field_words["topic"]):
             score += 3
@@ -357,6 +373,8 @@ def _token_in_field(token: str, field: str, words: set[str]) -> bool:
 def _required_search_score(tokens: list[str]) -> int:
     if len(tokens) <= 1:
         return 3
+    if len(tokens) >= 4:
+        return 4
     return max(4, len(tokens) * 2)
 
 
@@ -380,10 +398,22 @@ def _search_tokens(search: str) -> list[str]:
         "and",
         "for",
         "with",
+        "без",
+        "исключи",
+        "убери",
+        "кроме",
     }
     tokens = []
     allowed_short = {"ai", "ии", "vr", "ar", "ml"}
+    negative_markers = {"без", "исключи", "убери", "кроме"}
+    skip_negative_terms = 0
     for token in normalize_for_hash(search).split():
+        if token in negative_markers:
+            skip_negative_terms = 2
+            continue
+        if skip_negative_terms:
+            skip_negative_terms -= 1
+            continue
         if (len(token) < 3 and token not in allowed_short) or token in stop_words:
             continue
         if token not in tokens:
