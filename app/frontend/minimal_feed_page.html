@@ -485,6 +485,8 @@
               <option value="business">Business</option>
               <option value="politics">Politics</option>
               <option value="science">Science</option>
+              <option value="food">Food</option>
+              <option value="culture">Culture</option>
               <option value="crypto">Crypto</option>
               <option value="games">Games</option>
               <option value="sports">Sports</option>
@@ -605,7 +607,7 @@
     }
 
     function renderInterestButtons() {
-      const keys = ["ai", "business", "crypto", "politics", "science", "startups", "technology", "games"];
+      const keys = ["ai", "business", "crypto", "politics", "science", "food", "culture", "sports", "startups", "technology", "games"];
       const items = presets.filter((preset) => keys.includes(preset.key));
       interestGridEl.innerHTML = items.map((preset) => `
         <button data-interest="${preset.key}">${escapeHtml(preset.label)}</button>

@@ -72,6 +72,9 @@ TOPIC_ALIASES: dict[str, tuple[str, ...]] = {
         "biden",
     ),
     "science": ("наук", "исслед", "космос", "медицин", "science", "space", "nasa"),
+    "food": ("еда", "еды", "еду", "питание", "ресторан", "рестораны", "кухня", "кулинар", "food", "recipe", "restaurant"),
+    "culture": ("кино", "фильм", "сериал", "музык", "культур", "театр", "искусств", "culture", "movie", "music"),
+    "sports": ("спорт", "футбол", "хоккей", "матч", "теннис", "лига", "sports", "football", "hockey"),
     "startups": ("стартап", "startup", "venture", "funding", "founder"),
     "technology": (
         "айти",
@@ -97,6 +100,9 @@ PRESET_TOPICS = {
     "crypto": {"crypto"},
     "politics": {"politics", "world", "local"},
     "science": {"science"},
+    "food": {"food"},
+    "culture": {"culture"},
+    "sports": {"sports"},
     "startups": {"startups"},
     "technology": {"technology", "ai", "startups"},
     "games": {"games"},
@@ -112,6 +118,11 @@ GENERAL_TOPIC_TERMS = {
     "крипто",
     "политика",
     "наука",
+    "еда",
+    "питание",
+    "рестораны",
+    "кино",
+    "спорт",
     "стартапы",
     "стартап",
     "технологии",
@@ -161,9 +172,22 @@ def _infer_preset(normalized: str) -> str | None:
 
 
 def _alias_matches(alias: str, normalized: str, words: set[str]) -> bool:
+    if len(alias) <= 4 and _has_cyrillic(alias):
+        return bool(_short_forms(alias) & words)
     if len(alias) <= 2:
         return alias in words
     return alias in normalized
+
+
+def _has_cyrillic(value: str) -> bool:
+    return any("а" <= char <= "я" or char == "ё" for char in value)
+
+
+def _short_forms(value: str) -> set[str]:
+    forms = {value}
+    if value in {"еда", "еды", "еду", "еде", "едой"}:
+        forms.update({"еда", "еды", "еду", "еде", "едой"})
+    return forms
 
 
 def _is_broad(normalized: str, tokens: list[str], preset: str | None) -> bool:

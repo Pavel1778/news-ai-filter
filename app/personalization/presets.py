@@ -88,6 +88,40 @@ FEED_PRESETS: dict[str, dict[str, Any]] = {
             "rss_mit_technology_review",
         ],
     },
+    "food": {
+        "label": "Еда",
+        "topics": ["food"],
+        "instruction": "еда, питание, рестораны, продукты, кухня, рецепты, гастрономия",
+        "source_usernames": [
+            "rss_nyt_food",
+            "rss_guardian_food",
+            "rss_bbc_good_food",
+            "rss_eater",
+            "rss_lenta",
+            "rss_rbc",
+        ],
+    },
+    "culture": {
+        "label": "Культура",
+        "topics": ["culture"],
+        "instruction": "кино, музыка, сериалы, культура, театр, искусство, выставки",
+        "source_usernames": [
+            "rss_guardian_culture",
+            "rss_nyt_arts",
+            "rss_lenta",
+            "rss_rbc",
+        ],
+    },
+    "sports": {
+        "label": "Спорт",
+        "topics": ["sports"],
+        "instruction": "спорт, футбол, хоккей, матчи, турниры, команды",
+        "source_usernames": [
+            "rss_championat",
+            "rss_espn",
+            "rss_lenta",
+        ],
+    },
     "startups": {
         "label": "Стартапы",
         "topics": ["startups", "technology", "business"],
@@ -168,13 +202,28 @@ def infer_preset_from_instruction(instruction: str | None) -> str | None:
         "ai": ("ии", "ai", "нейросет", "openai", "llm", "искусственный интеллект"),
         "business": ("бизнес", "рынок", "банк", "акции", "инвест", "business", "market", "stocks"),
         "crypto": ("крипт", "bitcoin", "биткоин", "ethereum", "blockchain", "блокчейн", "binance"),
-        "politics": ("политик", "выбор", "президент", "санкц", "правительств", "world", "trump", "biden"),
+        "politics": ("политик", "выбор", "президент", "санкц", "правительств", "world", "trump", "biden", "росси", "фронт", "сво", "украин"),
         "science": ("наук", "исслед", "космос", "медицин", "science", "space", "nasa"),
+        "food": ("еда", "еды", "еду", "питание", "ресторан", "кухня", "кулинар", "food", "recipe", "restaurant"),
+        "culture": ("кино", "фильм", "сериал", "музык", "культур", "театр", "искусств", "culture", "movie", "music"),
+        "sports": ("спорт", "футбол", "хоккей", "матч", "теннис", "sports", "football"),
         "startups": ("стартап", "startup", "venture", "funding", "founder"),
-        "technology": ("технолог", "гаджет", "софт", "кибер", "apple", "google", "iphone", "android"),
+        "technology": ("технолог", "гаджет", "софт", "кибер", "apple", "google", "iphone", "android", "айти", "it", "программ", "разработ"),
         "games": ("игр", "gaming", "playstation", "xbox", "steam", "гейм", "nintendo", "mario", "sony"),
     }
+    words = set(text.split())
     for key, terms in aliases.items():
-        if any(term in text for term in terms):
+        if any(_alias_matches(term, text, words) for term in terms):
             return key
     return None
+
+
+def _alias_matches(alias: str, text: str, words: set[str]) -> bool:
+    if len(alias) <= 4 and any("а" <= char <= "я" or char == "ё" for char in alias):
+        forms = {alias}
+        if alias in {"еда", "еды", "еду", "еде", "едой"}:
+            forms.update({"еда", "еды", "еду", "еде", "едой"})
+        return bool(forms & words)
+    if len(alias) <= 2:
+        return alias in words
+    return alias in text

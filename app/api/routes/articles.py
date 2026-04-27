@@ -337,7 +337,7 @@ def _cluster_matches_search(cluster: list[Article], intent: QueryIntent) -> bool
         return bool(intent.topics and any((article.topic or "") in intent.topics for article in cluster))
     inferred_preset = get_preset(intent.preset or infer_preset_from_instruction(intent.raw))
     if intent.broad and intent.topics:
-        return any(_article_matches_intent_scope(article, intent) for article in cluster)
+        return any(_article_matches_intent(article, intent, inferred_preset) for article in cluster)
     return any(
         _article_matches_intent(article, intent, inferred_preset)
         for article in cluster
@@ -372,6 +372,8 @@ def _article_matches_intent(
     if not tokens:
         return _article_matches_intent_scope(article, intent)
     if intent.broad and intent.topics:
+        if intent.preset in {"food", "culture", "sports"} and inferred_preset:
+            return _article_matches_intent_scope(article, intent) and _article_source_in_preset(article, inferred_preset)
         return _article_matches_intent_scope(article, intent)
     return (
         _article_search_score(article, tokens) >= _required_search_score(tokens)
@@ -388,6 +390,12 @@ def _article_matches_intent_scope(article: Article, intent: QueryIntent) -> bool
     if not intent.topics:
         return False
     return (article.topic or "") in intent.topics
+
+
+def _article_source_in_preset(article: Article, preset_config: dict) -> bool:
+    source_usernames = set(preset_config.get("source_usernames") or [])
+    source_username = article.source.username if article.source else ""
+    return bool(source_usernames and source_username in source_usernames)
 
 
 def _intent_scope_score(article: Article, intent: QueryIntent) -> int:
@@ -424,9 +432,22 @@ def _article_search_score(article: Article, tokens: list[str]) -> int:
 
 
 def _token_in_field(token: str, field: str, words: set[str]) -> bool:
+    if _is_short_cyrillic(token):
+        return bool(_short_cyrillic_forms(token) & words)
     if len(token) <= 2:
         return token in words
     return token in field
+
+
+def _is_short_cyrillic(token: str) -> bool:
+    return len(token) <= 4 and any("а" <= char <= "я" or char == "ё" for char in token)
+
+
+def _short_cyrillic_forms(token: str) -> set[str]:
+    forms = {token}
+    if token in {"еда", "еды", "еду", "еде", "едой"}:
+        forms.update({"еда", "еды", "еду", "еде", "едой"})
+    return forms
 
 
 def _required_search_score(tokens: list[str]) -> int:
