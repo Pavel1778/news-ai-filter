@@ -13,6 +13,7 @@ from app.processing.cleaner import neutralize_title
 from app.processing.fact_checker import basic_fact_check
 from app.processing.summarizer import NewsSummarizer
 from app.processing.thesizer import make_theses
+from app.processing.translator import ArticleTranslator
 
 
 DbSession = Session
@@ -84,6 +85,21 @@ def serialize_article(
         [item.clean_text for item in related],
         mode=summary_size,
     )
+    display_title = article.title
+    display_clean_text = article.clean_text
+    display_language = article.language
+    if article.language != "ru":
+        translated = ArticleTranslator().translate_article(
+            title=article.title,
+            summary=article.summary or display_summary,
+            clean_text=article.clean_text,
+            source_language=article.language,
+        )
+        if translated.translated:
+            display_title = translated.title
+            display_summary = translated.summary
+            display_clean_text = translated.clean_text
+            display_language = "ru"
     clickbait = clickbait_score(article.title, article.clean_text)
     why_in_feed = "; ".join(
         reason
@@ -95,11 +111,11 @@ def serialize_article(
         "source_id": article.source_id,
         "telegram_message_id": article.telegram_message_id,
         "telegram_channel_id": article.telegram_channel_id,
-        "title": neutralize_title(article.title),
+        "title": neutralize_title(display_title),
         "raw_text": article.raw_text,
-        "clean_text": article.clean_text,
+        "clean_text": display_clean_text,
         "summary": display_summary,
-        "language": article.language,
+        "language": display_language,
         "topic": article.topic,
         "published_at": article.published_at,
         "views_count": article.views_count,
@@ -113,7 +129,7 @@ def serialize_article(
         "dedup_cluster_id": article.dedup_cluster_id,
         "selected_media_id": article.selected_media_id,
         "why_in_feed": why_in_feed,
-        "bullet_points": make_theses(article.clean_text, limit=bullet_limit),
+        "bullet_points": make_theses(display_clean_text, limit=bullet_limit),
         "fact_check": fact_check,
         "clickbait_score": clickbait,
         "is_clickbait": is_clickbait(article.title, article.clean_text),

@@ -9,6 +9,9 @@ from app.ai.llm_client import LLMClient
 from app.config import Settings, get_settings
 
 
+_TRANSLATION_CACHE: dict[tuple[str, str, str], str] = {}
+
+
 @dataclass(slots=True)
 class TranslatedArticleText:
     title: str
@@ -59,14 +62,26 @@ class ArticleTranslator:
         if not text:
             return ""
         clipped = text[:max_chars].strip()
+        cache_key = (self.settings.translation_provider.lower(), source_language, clipped)
+        if cache_key in _TRANSLATION_CACHE:
+            return _TRANSLATION_CACHE[cache_key]
         if self.llm_client.is_available():
             translated = self._translate_with_llm(clipped, source_language)
             if translated:
+                _TRANSLATION_CACHE[cache_key] = translated
                 return translated
-        if self.settings.translation_provider.lower() == "mymemory":
+        provider = self.settings.translation_provider.lower()
+        if provider == "google":
+            translated = self._translate_with_google(clipped, source_language)
+            if translated:
+                _TRANSLATION_CACHE[cache_key] = translated
+                return translated
+        if provider in {"google", "mymemory"}:
             translated = self._translate_with_mymemory(clipped, source_language)
             if translated:
+                _TRANSLATION_CACHE[cache_key] = translated
                 return translated
+        _TRANSLATION_CACHE[cache_key] = text
         return text
 
     def _translate_with_llm(self, text: str, source_language: str) -> str:
@@ -95,6 +110,29 @@ class ArticleTranslator:
                     translated = response.json().get("responseData", {}).get("translatedText", "")
                     translated_chunks.append(_clean_translation(translated) or chunk)
         except (httpx.HTTPError, ValueError, KeyError):
+            return ""
+        return " ".join(part for part in translated_chunks if part).strip()
+
+    def _translate_with_google(self, text: str, source_language: str) -> str:
+        translated_chunks: list[str] = []
+        try:
+            with httpx.Client(timeout=self.settings.translation_timeout_seconds) as client:
+                for chunk in _split_chunks(text, max_chars=1200):
+                    response = client.get(
+                        "https://translate.googleapis.com/translate_a/single",
+                        params={
+                            "client": "gtx",
+                            "sl": _external_lang(source_language),
+                            "tl": "ru",
+                            "dt": "t",
+                            "q": chunk,
+                        },
+                    )
+                    response.raise_for_status()
+                    payload = response.json()
+                    translated = "".join(part[0] for part in payload[0] if part and part[0])
+                    translated_chunks.append(_clean_translation(translated) or chunk)
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
             return ""
         return " ".join(part for part in translated_chunks if part).strip()
 
