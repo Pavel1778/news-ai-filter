@@ -8,6 +8,7 @@ from app.processing.cleaner import clean_text, extract_title
 from app.processing.deduplicator import DeduplicationService
 from app.processing.media_selector import MediaCandidate, MediaSelector
 from app.processing.summarizer import NewsSummarizer
+from app.processing.translator import ArticleTranslator
 from app.ranking.ranking_service import RankingService
 from app.ranking.scoring import ImportanceScorer
 from app.utils.text_utils import stable_text_hash
@@ -20,16 +21,30 @@ class ProcessingPipeline:
         self.summarizer = NewsSummarizer(use_llm=True)
         self.importance = ImportanceScorer()
         self.media_selector = MediaSelector()
+        self.translator = ArticleTranslator()
         self.ranking = RankingService()
         self.dedup = DeduplicationService(db)
 
     def process_article(self, article: Article, media_candidates: list[MediaCandidate] | None = None) -> Article:
-        article.clean_text = clean_text(article.raw_text)
-        article.title = extract_title(article.clean_text)
-        article.summary = self.summarizer.summarize(article.clean_text)
-        article.language = detect_language(article.clean_text)
-        article.topic = self.classifier.classify(article.clean_text)
-        article.text_hash = stable_text_hash(f"{article.title}\n{article.clean_text}")
+        original_clean_text = clean_text(article.raw_text)
+        original_language = detect_language(original_clean_text)
+        article.clean_text = original_clean_text
+        article.title = extract_title(original_clean_text)
+        article.summary = self.summarizer.summarize(original_clean_text)
+        article.language = original_language
+        article.topic = self.classifier.classify(original_clean_text)
+        translated = self.translator.translate_article(
+            title=article.title,
+            summary=article.summary,
+            clean_text=original_clean_text,
+            source_language=original_language,
+        )
+        if translated.translated:
+            article.title = translated.title[:500]
+            article.summary = translated.summary
+            article.clean_text = translated.clean_text
+            article.language = "ru"
+        article.text_hash = stable_text_hash(original_clean_text)
         source_trust = article.source.trust_score if article.source else 0
         article.importance_score = self.importance.score(
             article.clean_text,

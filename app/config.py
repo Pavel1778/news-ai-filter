@@ -51,6 +51,9 @@ class Settings:
     ai_filter_base_url: str = os.getenv("AI_FILTER_BASE_URL", "http://127.0.0.1:11434")
     ai_filter_model: str = os.getenv("AI_FILTER_MODEL", "llama3.1")
     ai_filter_timeout_seconds: int = _int_env("AI_FILTER_TIMEOUT_SECONDS", 8)
+    translation_enabled: bool = _bool_env("TRANSLATION_ENABLED", True)
+    translation_provider: str = os.getenv("TRANSLATION_PROVIDER", "mymemory")
+    translation_timeout_seconds: int = _int_env("TRANSLATION_TIMEOUT_SECONDS", 8)
 
     @property
     def telegram_ready(self) -> bool:
