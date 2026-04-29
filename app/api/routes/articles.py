@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import and_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.dependencies import db_session, serialize_article
@@ -12,6 +12,8 @@ from app.personalization.presets import get_preset, infer_preset_from_instructio
 from app.personalization.user_profile_service import UserProfileService
 from app.processing.clickbait import is_clickbait
 from app.processing.similarity import CLUSTER_SIMILARITY_THRESHOLD, cosine_similarity, news_similarity
+from app.ingestion.periods import resolve_parse_period
+from app.search.hybrid import candidate_terms, parse_hybrid_query, rank_articles
 from app.search.query_intent import QueryIntent, parse_query_intent
 from app.schemas.article import ArticleListResponse, ArticleRead
 from app.utils.text_utils import normalize_for_hash
@@ -19,12 +21,98 @@ from app.utils.time_utils import period_start
 
 
 router = APIRouter(prefix="/articles", tags=["articles"])
+ARTICLE_PERIOD_PATTERN = "^(today|yesterday|day_before_yesterday|last_24h|last_7d|24h|7d|all)$"
+
+TOKEN_ALIASES = {
+    "киберспорт": {
+        "киберспорт",
+        "киберспортив",
+        "esports",
+        "cybersport",
+        "dota",
+        "cs2",
+        "counter strike",
+        "counterstrike",
+        "valorant",
+    },
+}
+
+
+@router.get("/search", response_model=ArticleListResponse)
+def search_articles(
+    q: str | None = Query(default=None, max_length=300),
+    period: str = Query(default="last_24h", pattern=ARTICLE_PERIOD_PATTERN),
+    topic: str | None = None,
+    source_id: int | None = None,
+    language: str | None = None,
+    only_important: bool = False,
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(db_session),
+) -> dict:
+    search_query = parse_hybrid_query(q)
+    filters = [Article.status == "processed"]
+    if topic:
+        filters.append(Article.topic == topic)
+    if source_id:
+        filters.append(Article.source_id == source_id)
+    if language:
+        filters.append(Article.language == language)
+    if only_important:
+        filters.append(Article.importance_score >= 45)
+    _apply_period_filter(filters, period)
+    terms = candidate_terms(search_query)
+    if search_query.raw and not terms:
+        return {
+            "total": 0,
+            "limit": limit,
+            "offset": offset,
+            "items": [],
+        }
+    if terms:
+        filters.append(_candidate_filter(terms))
+
+    items = db.scalars(
+        select(Article)
+        .options(selectinload(Article.source), selectinload(Article.media_assets))
+        .where(and_(*filters))
+        .order_by(Article.published_at.desc())
+        .limit(5000 if terms else 1000)
+    ).all()
+
+    items = rank_articles(items, search_query)
+
+    paged = items[offset : offset + limit]
+    return {
+        "total": len(items),
+        "limit": limit,
+        "offset": offset,
+        "items": [serialize_article(article) for article in paged],
+    }
+
+
+def _candidate_filter(terms: list[str]):
+    clauses = []
+    for term in terms:
+        pattern = f"%{term}%"
+        clauses.extend(
+            [
+                Article.search_vector.ilike(pattern),
+                Article.keywords.ilike(pattern),
+                Article.entities.ilike(pattern),
+                Article.title.ilike(pattern),
+                Article.summary.ilike(pattern),
+                Article.clean_text.ilike(pattern),
+                Article.topic.ilike(pattern),
+            ]
+        )
+    return or_(*clauses)
 
 
 @router.get("", response_model=ArticleListResponse)
 def list_articles(
     topic: str | None = None,
-    period: str = Query(default="24h", pattern="^(24h|7d|all)$"),
+    period: str = Query(default="last_24h", pattern=ARTICLE_PERIOD_PATTERN),
     only_important: bool = False,
     source_id: int | None = None,
     language: str | None = None,
@@ -39,7 +127,8 @@ def list_articles(
     db: Session = Depends(db_session),
 ) -> dict:
     preset_config = get_preset(preset)
-    intent = parse_query_intent(search or instruction)
+    intent = parse_query_intent(" ".join(part for part in (search, instruction) if part))
+    search_mode = _has_search_constraints(search, intent)
     filters = [Article.status == "processed"]
     if topic:
         filters.append(Article.topic == topic)
@@ -47,7 +136,7 @@ def list_articles(
         filters.append(Article.source_id == source_id)
     if language:
         filters.append(Article.language == language)
-    if preset_config:
+    if preset_config and not search_mode:
         source_ids = _preset_source_ids(db, preset_config.get("source_usernames", []))
         if source_ids:
             filters.append(Article.source_id.in_(source_ids))
@@ -56,9 +145,11 @@ def list_articles(
         preset_instruction = preset_config.get("instruction")
         if preset_instruction:
             instruction = f"{preset_instruction}; {instruction}" if instruction else preset_instruction
-    start = period_start(period)
-    if start:
-        filters.append(Article.published_at >= start)
+    if intent.date_range:
+        filters.append(Article.published_at >= intent.date_range.start)
+        filters.append(Article.published_at < intent.date_range.end)
+    else:
+        _apply_period_filter(filters, period)
     preset_min_importance = preset_config.get("min_importance") if preset_config else None
     if preset_min_importance is not None:
         filters.append(Article.importance_score >= float(preset_min_importance))
@@ -69,25 +160,30 @@ def list_articles(
         filters.append(Article.importance_score >= 45)
 
     load_options = [selectinload(Article.source), selectinload(Article.media_assets)]
-    if not search:
-        load_options.append(
-            selectinload(Article.dedup_cluster)
-            .selectinload(DedupCluster.articles)
-            .selectinload(Article.source)
+    if not search_mode:
+        load_options.extend(
+            [
+                selectinload(Article.dedup_cluster)
+                .selectinload(DedupCluster.articles)
+                .selectinload(Article.source),
+                selectinload(Article.dedup_cluster)
+                .selectinload(DedupCluster.articles)
+                .selectinload(Article.media_assets),
+            ]
         )
     query = (
         select(Article)
         .options(*load_options)
         .where(and_(*filters))
         .order_by(Article.final_score.desc(), Article.published_at.desc())
-        .limit(2000 if search else 500)
+        .limit(2000 if search_mode else 500)
     )
     items = db.scalars(query).all()
-    if search:
+    if search_mode:
         items = [article for article in items if _article_matches_intent(article, intent)]
         items.sort(key=lambda article: _article_intent_score(article, intent), reverse=True)
-    clusters = cluster_feed_items_fast(items) if search else cluster_feed_items(items)
-    if search:
+    clusters = cluster_feed_items_fast(items) if search_mode else cluster_feed_items(items)
+    if search_mode:
         clusters = [cluster for cluster in clusters if _cluster_matches_search(cluster, intent)]
         clusters.sort(key=lambda cluster: _cluster_search_score(cluster, intent), reverse=True)
     if remove_clickbait:
@@ -106,7 +202,7 @@ def list_articles(
     if not source_id:
         clusters, personalization_reasons = profile_service.personalize_clusters(clusters)
     representatives = [cluster[0] for cluster in clusters]
-    ai_instruction = None if search else instruction
+    ai_instruction = None if search_mode or not _has_filter_constraints(instruction, intent) else instruction
     representatives, decisions = NewsFilterService().filter_articles(representatives, ai_instruction)
     cluster_by_id = {cluster[0].id: cluster for cluster in clusters}
     paged = representatives[offset : offset + limit]
@@ -127,6 +223,18 @@ def list_articles(
     }
 
 
+def _has_search_constraints(search: str | None, intent: QueryIntent) -> bool:
+    if not search:
+        return False
+    return bool(intent.tokens or intent.topics)
+
+
+def _has_filter_constraints(instruction: str | None, intent: QueryIntent) -> bool:
+    if not instruction:
+        return False
+    return bool(intent.tokens or intent.topics)
+
+
 @router.get("/{article_id}", response_model=ArticleRead)
 def get_article(
     article_id: int,
@@ -141,6 +249,9 @@ def get_article(
             selectinload(Article.dedup_cluster)
             .selectinload(DedupCluster.articles)
             .selectinload(Article.source),
+            selectinload(Article.dedup_cluster)
+            .selectinload(DedupCluster.articles)
+            .selectinload(Article.media_assets),
         )
         .where(Article.id == article_id)
     )
@@ -344,21 +455,6 @@ def _cluster_matches_search(cluster: list[Article], intent: QueryIntent) -> bool
     )
 
 
-def _article_matches_search(article: Article, tokens: list[str]) -> bool:
-    return _article_search_score(article, tokens) >= _required_search_score(tokens)
-
-
-def _article_matches_preset_scope(article: Article, preset_config: dict | None, tokens: list[str]) -> bool:
-    if not preset_config:
-        return False
-    topics = list(preset_config.get("topics") or [])
-    source_usernames = set(preset_config.get("source_usernames") or [])
-    source_username = article.source.username if article.source else ""
-    if topics:
-        return article.topic == topics[0]
-    return source_username in source_usernames
-
-
 def _cluster_search_score(cluster: list[Article], intent: QueryIntent) -> int:
     return max((_article_intent_score(article, intent) for article in cluster), default=0)
 
@@ -375,11 +471,7 @@ def _article_matches_intent(
         if intent.preset in {"food", "culture", "sports"} and inferred_preset:
             return _article_matches_intent_scope(article, intent) and _article_source_in_preset(article, inferred_preset)
         return _article_matches_intent_scope(article, intent)
-    return (
-        _article_search_score(article, tokens) >= _required_search_score(tokens)
-        or _article_matches_intent_scope(article, intent)
-        or _article_matches_preset_scope(article, inferred_preset, tokens)
-    )
+    return _article_search_score(article, tokens) >= _required_search_score(tokens)
 
 
 def _article_intent_score(article: Article, intent: QueryIntent) -> int:
@@ -407,7 +499,9 @@ def _intent_scope_score(article: Article, intent: QueryIntent) -> int:
 
 
 def _article_search_score(article: Article, tokens: list[str]) -> int:
-    source_title = article.source.title if article.source else ""
+    source_title = ""
+    if article.source:
+        source_title = " ".join(part for part in (article.source.name, article.source.title, article.source.username) if part)
     fields = {
         "title": normalize_for_hash(article.title),
         "summary": normalize_for_hash(article.summary),
@@ -432,6 +526,25 @@ def _article_search_score(article: Article, tokens: list[str]) -> int:
 
 
 def _token_in_field(token: str, field: str, words: set[str]) -> bool:
+    aliases = TOKEN_ALIASES.get(token)
+    if aliases:
+        return _token_in_field_without_aliases(token, field, words) or any(
+            _token_alias_in_field(alias, field, words)
+            for alias in aliases
+            if alias != token
+        )
+    return _token_in_field_without_aliases(token, field, words)
+
+
+def _token_alias_in_field(alias: str, field: str, words: set[str]) -> bool:
+    if " " in alias:
+        return alias in field
+    if alias.endswith("ив"):
+        return alias in field
+    return alias in words
+
+
+def _token_in_field_without_aliases(token: str, field: str, words: set[str]) -> bool:
     if _is_short_cyrillic(token):
         return bool(_short_cyrillic_forms(token) & words)
     if len(token) <= 2:
@@ -452,50 +565,20 @@ def _short_cyrillic_forms(token: str) -> set[str]:
 
 def _required_search_score(tokens: list[str]) -> int:
     if len(tokens) <= 1:
-        return 3
+        return 2
     if len(tokens) >= 4:
         return 4
     return max(4, len(tokens) * 2)
 
 
-def _search_tokens(search: str) -> list[str]:
-    stop_words = {
-        "про",
-        "что",
-        "как",
-        "это",
-        "для",
-        "или",
-        "новости",
-        "новость",
-        "найди",
-        "покажи",
-        "about",
-        "news",
-        "find",
-        "show",
-        "the",
-        "and",
-        "for",
-        "with",
-        "без",
-        "исключи",
-        "убери",
-        "кроме",
-    }
-    tokens = []
-    allowed_short = {"ai", "ии", "vr", "ar", "ml"}
-    negative_markers = {"без", "исключи", "убери", "кроме"}
-    skip_negative_terms = 0
-    for token in normalize_for_hash(search).split():
-        if token in negative_markers:
-            skip_negative_terms = 2
-            continue
-        if skip_negative_terms:
-            skip_negative_terms -= 1
-            continue
-        if (len(token) < 3 and token not in allowed_short) or token in stop_words:
-            continue
-        if token not in tokens:
-            tokens.append(token)
-    return tokens[:12]
+def _apply_period_filter(filters: list, period: str) -> None:
+    if period == "all":
+        return
+    if period in {"24h", "7d"}:
+        start = period_start(period)
+        if start:
+            filters.append(Article.published_at >= start)
+        return
+    resolved = resolve_parse_period("last_24h" if period == "24h" else "last_7d" if period == "7d" else period)
+    filters.append(Article.published_at >= resolved.date_from)
+    filters.append(Article.published_at < resolved.date_to)

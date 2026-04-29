@@ -7,10 +7,12 @@ from app.processing.classifier import TopicClassifier, detect_language
 from app.processing.cleaner import clean_text, extract_title
 from app.processing.deduplicator import DeduplicationService
 from app.processing.media_selector import MediaCandidate, MediaSelector
+from app.processing.news_quality import reject_reason_for_text
 from app.processing.summarizer import NewsSummarizer
 from app.processing.translator import ArticleTranslator
 from app.ranking.ranking_service import RankingService
 from app.ranking.scoring import ImportanceScorer
+from app.search.indexing import build_search_vector, extract_entities, extract_keywords
 from app.utils.text_utils import stable_text_hash
 
 
@@ -27,6 +29,19 @@ class ProcessingPipeline:
 
     def process_article(self, article: Article, media_candidates: list[MediaCandidate] | None = None) -> Article:
         original_clean_text = clean_text(article.raw_text)
+        reject_reason = reject_reason_for_text(
+            original_clean_text,
+            views=article.views_count,
+            reactions=article.reactions_count,
+        )
+        if reject_reason:
+            article.clean_text = original_clean_text
+            article.title = extract_title(original_clean_text) if original_clean_text else article.title
+            article.summary = ""
+            article.reject_reason = reject_reason
+            article.status = "rejected"
+            self.db.flush()
+            return article
         original_language = detect_language(original_clean_text)
         article.clean_text = original_clean_text
         article.title = extract_title(original_clean_text)
@@ -44,6 +59,15 @@ class ProcessingPipeline:
             article.summary = translated.summary
             article.clean_text = translated.clean_text
             article.language = "ru"
+        search_text = " ".join(
+            part
+            for part in (article.title, article.summary, article.clean_text, article.topic)
+            if part
+        )
+        article.search_vector = build_search_vector(article.title, article.summary, article.clean_text, article.topic)
+        article.keywords = extract_keywords(search_text)
+        article.entities = extract_entities(search_text)
+        article.embedding = None
         article.text_hash = stable_text_hash(original_clean_text)
         source_trust = article.source.trust_score if article.source else 0
         article.importance_score = self.importance.score(
@@ -58,6 +82,7 @@ class ProcessingPipeline:
         duplicate_penalty = self._duplicate_penalty(article)
         self.ranking.update_article_score(article, duplicate_penalty=duplicate_penalty)
         article.status = "processed" if len(article.clean_text) >= 20 else "rejected"
+        article.reject_reason = None if article.status == "processed" else "too_short"
         self.db.flush()
         return article
 

@@ -1,14 +1,20 @@
 from __future__ import annotations
 
+import json
+from datetime import UTC, datetime
 from time import monotonic
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import db_session
 from app.config import get_settings
 from app.ingestion.loader import IngestionLoader
+from app.ingestion.periods import SUPPORTED_PERIODS, resolve_parse_period
+from app.models.parser import ParserError, ParserRun
+from app.processing.background_worker import BackgroundArticleProcessor
 
 
 router = APIRouter(prefix="/parser", tags=["parser"])
@@ -16,10 +22,13 @@ _last_parser_run: float = 0
 
 
 class ParserRunRequest(BaseModel):
-    limit: int | None = Field(default=None, ge=1, le=100)
-    preset: str | None = Field(default=None, max_length=64)
+    period: str = Field(default="today")
+    date_from: datetime | None = None
+    date_to: datetime | None = None
+    source_ids: list[int] | None = None
+    query: str | None = Field(default=None, max_length=300)
     instruction: str | None = Field(default=None, max_length=500)
-    source_usernames: list[str] | None = Field(default=None, max_length=50)
+    limit: int | None = Field(default=None, ge=1, le=100)
 
 
 @router.post("/run")
@@ -30,15 +39,144 @@ async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depe
     if now - _last_parser_run < settings.parser_run_min_interval_seconds:
         raise HTTPException(status_code=429, detail="Parser run is rate limited")
     _last_parser_run = now
-    limit = payload.limit if payload else None
-    preset = payload.preset if payload else None
-    instruction = payload.instruction if payload else None
-    source_usernames = payload.source_usernames if payload else None
-    if not preset and not instruction and not source_usernames:
-        return await IngestionLoader(db).run_all_presets(limit=limit)
-    return await IngestionLoader(db).run(
-        limit=limit,
-        preset=preset,
-        instruction=instruction,
-        source_usernames=source_usernames,
+
+    payload = payload or ParserRunRequest()
+    if payload.period not in SUPPORTED_PERIODS:
+        raise HTTPException(status_code=422, detail=f"Unsupported period: {payload.period}")
+    try:
+        period = resolve_parse_period(payload.period, payload.date_from, payload.date_to)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    parser_run = ParserRun(
+        period=period.name,
+        date_from=period.date_from,
+        date_to=period.date_to,
+        status="running",
+        logs_json="[]",
     )
+    db.add(parser_run)
+    db.commit()
+    db.refresh(parser_run)
+
+    try:
+        result = await IngestionLoader(db).run_period(
+            period=period,
+            source_ids=payload.source_ids,
+            query=payload.query or payload.instruction,
+            limit=payload.limit,
+        )
+        process_limit = max(payload.limit or settings.background_process_batch_size, 1)
+        processing = await BackgroundArticleProcessor(db).process_pending(limit=process_limit)
+        _store_parser_errors(db, parser_run.id, result.get("errors", []))
+        parser_run.status = "failed" if result.get("errors_count", 0) and not result.get("articles_created", 0) else "success"
+        parser_run.finished_at = datetime.now(tz=UTC)
+        parser_run.sources_processed = result["sources_processed"]
+        parser_run.articles_found = result["articles_found"]
+        parser_run.articles_created = result["articles_created"]
+        parser_run.articles_skipped_duplicates = result["articles_skipped_duplicates"]
+        parser_run.articles_rejected = result["articles_rejected"]
+        parser_run.errors_count = result["errors_count"]
+        parser_run.logs_json = json.dumps(result.get("errors", []), ensure_ascii=False)
+        db.add(parser_run)
+        db.commit()
+        return {
+            "parser_run_id": parser_run.id,
+            "period": period.name,
+            "date_from": period.date_from.isoformat(),
+            "date_to": period.date_to.isoformat(),
+            "sources_processed": parser_run.sources_processed,
+            "articles_found": parser_run.articles_found,
+            "articles_created": parser_run.articles_created,
+            "articles_skipped_duplicates": parser_run.articles_skipped_duplicates,
+            "articles_rejected": parser_run.articles_rejected,
+            "errors_count": parser_run.errors_count,
+            "processing": processing,
+        }
+    except Exception:
+        db.rollback()
+        parser_run = db.scalar(select(ParserRun).where(ParserRun.id == parser_run.id))
+        if parser_run:
+            parser_run.status = "failed"
+            parser_run.finished_at = datetime.now(tz=UTC)
+            db.add(parser_run)
+            db.commit()
+        raise
+
+
+@router.get("/runs")
+def list_parser_runs(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(db_session),
+) -> dict:
+    runs = db.scalars(
+        select(ParserRun)
+        .order_by(ParserRun.started_at.desc())
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return {
+        "items": [
+            {
+                "id": item.id,
+                "started_at": item.started_at,
+                "finished_at": item.finished_at,
+                "period": item.period,
+                "date_from": item.date_from,
+                "date_to": item.date_to,
+                "status": item.status,
+                "sources_processed": item.sources_processed,
+                "articles_found": item.articles_found,
+                "articles_created": item.articles_created,
+                "articles_skipped_duplicates": item.articles_skipped_duplicates,
+                "articles_rejected": item.articles_rejected,
+                "errors_count": item.errors_count,
+            }
+            for item in runs
+        ],
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/errors")
+def list_parser_errors(
+    parser_run_id: int | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(db_session),
+) -> dict:
+    query = select(ParserError).order_by(ParserError.created_at.desc())
+    if parser_run_id:
+        query = query.where(ParserError.parser_run_id == parser_run_id)
+    items = db.scalars(query.offset(offset).limit(limit)).all()
+    return {
+        "items": [
+            {
+                "id": item.id,
+                "parser_run_id": item.parser_run_id,
+                "source_id": item.source_id,
+                "url": item.url,
+                "error_type": item.error_type,
+                "error_message": item.error_message,
+                "created_at": item.created_at,
+            }
+            for item in items
+        ],
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+def _store_parser_errors(db: Session, parser_run_id: int, errors: list[dict]) -> None:
+    for error in errors:
+        db.add(
+            ParserError(
+                parser_run_id=parser_run_id,
+                source_id=error.get("source_id"),
+                url=error.get("url"),
+                error_type=str(error.get("error_type") or "ParserError")[:128],
+                error_message=str(error.get("error") or error.get("error_message") or error),
+            )
+        )

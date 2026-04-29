@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from app.search.date_intent import DateRange, MONTH_WORDS, parse_date_range
 from app.utils.text_utils import normalize_for_hash
 
 
@@ -13,6 +14,7 @@ class QueryIntent:
     topics: set[str] = field(default_factory=set)
     source_terms: set[str] = field(default_factory=set)
     broad: bool = False
+    date_range: DateRange | None = None
 
 
 STOP_WORDS = {
@@ -31,6 +33,8 @@ STOP_WORDS = {
     "главные",
     "сегодня",
     "сейчас",
+    "за",
+    "на",
     "about",
     "news",
     "find",
@@ -44,6 +48,7 @@ STOP_WORDS = {
     "исключи",
     "убери",
     "кроме",
+    *MONTH_WORDS,
 }
 
 NEGATIVE_MARKERS = {"без", "исключи", "убери", "кроме"}
@@ -74,7 +79,23 @@ TOPIC_ALIASES: dict[str, tuple[str, ...]] = {
     "science": ("наук", "исслед", "космос", "медицин", "science", "space", "nasa"),
     "food": ("еда", "еды", "еду", "питание", "ресторан", "рестораны", "кухня", "кулинар", "food", "recipe", "restaurant"),
     "culture": ("кино", "фильм", "сериал", "музык", "культур", "театр", "искусств", "culture", "movie", "music"),
-    "sports": ("спорт", "футбол", "хоккей", "матч", "теннис", "лига", "sports", "football", "hockey"),
+    "games": (
+        "киберспорт",
+        "киберспортив",
+        "esports",
+        "e-sports",
+        "gaming",
+        "playstation",
+        "xbox",
+        "steam",
+        "гейм",
+        "nintendo",
+        "mario",
+        "sony",
+        "игры",
+        "игра",
+    ),
+    "sports": ("спорт", "спортив", "футбол", "хоккей", "матч", "теннис", "лига", "sports", "football", "hockey"),
     "startups": ("стартап", "startup", "venture", "funding", "founder"),
     "technology": (
         "айти",
@@ -91,7 +112,6 @@ TOPIC_ALIASES: dict[str, tuple[str, ...]] = {
         "iphone",
         "android",
     ),
-    "games": ("игр", "gaming", "playstation", "xbox", "steam", "гейм", "nintendo", "mario", "sony"),
 }
 
 PRESET_TOPICS = {
@@ -131,6 +151,8 @@ GENERAL_TOPIC_TERMS = {
     "игра",
 }
 
+WHOLE_WORD_ALIASES = {"спорт"}
+
 
 def parse_query_intent(query: str | None) -> QueryIntent:
     raw = query or ""
@@ -143,7 +165,14 @@ def parse_query_intent(query: str | None) -> QueryIntent:
     if "росси" in normalized or "россия" in normalized or "рф" in normalized:
         topics.update({"politics", "world", "local"})
     broad = _is_broad(normalized, tokens, preset)
-    return QueryIntent(raw=raw, tokens=tokens, preset=preset, topics=topics, broad=broad)
+    return QueryIntent(
+        raw=raw,
+        tokens=tokens,
+        preset=preset,
+        topics=topics,
+        broad=broad,
+        date_range=parse_date_range(raw),
+    )
 
 
 def _query_tokens(normalized: str) -> list[str]:
@@ -172,6 +201,8 @@ def _infer_preset(normalized: str) -> str | None:
 
 
 def _alias_matches(alias: str, normalized: str, words: set[str]) -> bool:
+    if alias in WHOLE_WORD_ALIASES:
+        return alias in words
     if len(alias) <= 4 and _has_cyrillic(alias):
         return bool(_short_forms(alias) & words)
     if len(alias) <= 2:
@@ -192,8 +223,12 @@ def _short_forms(value: str) -> set[str]:
 
 def _is_broad(normalized: str, tokens: list[str], preset: str | None) -> bool:
     broad_markers = ("последн", "свеж", "главн", "сегодня", "сейчас", "новост")
-    if any(marker in normalized for marker in broad_markers) and (preset or len(tokens) <= 4):
+    if any(marker in normalized for marker in broad_markers) and _is_general_topic_query(tokens):
         return True
     if preset and len(tokens) <= 2 and any(token in GENERAL_TOPIC_TERMS for token in tokens):
         return True
     return False
+
+
+def _is_general_topic_query(tokens: list[str]) -> bool:
+    return bool(tokens) and all(token in GENERAL_TOPIC_TERMS for token in tokens)

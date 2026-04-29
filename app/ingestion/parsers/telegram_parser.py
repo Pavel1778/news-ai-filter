@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import asyncio
 import json
@@ -16,11 +16,11 @@ from app.ingestion.parsers.telegram_sources import TELEGRAM_SOURCES
 from app.models.news import Article
 from app.models.source import Source
 from app.processing.media_selector import MediaCandidate
-from app.processing.pipeline import ProcessingPipeline
+from app.ingestion.periods import ParsePeriod
 from app.utils.logger import get_logger
 from app.utils.text_utils import stable_text_hash
 
-try:  # Telethon is optional for demo/local inspection.
+try:  # Telethon is optional unless Telegram sources are enabled.
     from telethon import TelegramClient
     from telethon.errors import FloodWaitError, RPCError, SessionPasswordNeededError
 except Exception:  # pragma: no cover - exercised when dependency is absent.
@@ -137,21 +137,28 @@ class TelegramParser:
         self,
         limit: int | None = None,
         source_usernames: list[str] | None = None,
+        source_ids: list[int] | None = None,
+        date_range: ParsePeriod | None = None,
     ) -> dict[str, Any]:
         limit = min(limit or self.settings.parser_limit_per_source, self.settings.parser_limit_per_source)
         self.ensure_default_sources()
         query = select(Source).where(Source.type == "telegram").where(Source.is_active.is_(True))
         if source_usernames:
             query = query.where(Source.username.in_(source_usernames))
+        if source_ids:
+            query = query.where(Source.id.in_(source_ids))
         sources = self.db.scalars(query).all()
-
-        if not self.client_service.is_configured():
-            return self._seed_demo_data(sources)
 
         stats = {
             "sources": len(sources),
+            "sources_processed": 0,
             "posts_found": 0,
             "new_saved": 0,
+            "articles_found": 0,
+            "articles_created": 0,
+            "articles_skipped_duplicates": 0,
+            "articles_rejected": 0,
+            "errors_count": 0,
             "raw_saved": 0,
             "queued_processing": 0,
             "duplicates": 0,
@@ -160,6 +167,20 @@ class TelegramParser:
             "media_selected": 0,
             "errors": [],
         }
+        if not sources:
+            return stats
+
+        if not self.client_service.is_configured():
+            stats["errors_count"] = 1
+            stats["errors"].append(
+                {
+                    "source": "telegram",
+                    "error_type": "credentials_not_configured",
+                    "error": "Telegram credentials are not configured",
+                }
+            )
+            return stats
+
         client = await self.client_service.ensure_authorized_client()
         try:
             for source in sources:
@@ -169,13 +190,17 @@ class TelegramParser:
                 try:
                     entity = await client.get_entity(identifier)
                     iter_kwargs = {"limit": limit}
-                    if source.last_message_id:
+                    if source.last_message_id and date_range is None:
                         iter_kwargs["min_id"] = source.last_message_id
                     messages = [message async for message in client.iter_messages(entity, **iter_kwargs)]
                     processed_groups: set[str] = set()
                     newest_message_id = source.last_message_id or 0
                     newest_at = _as_utc(source.last_parsed_at)
+                    stats["sources_processed"] += 1
                     for message in messages:
+                        message_date = _as_utc(getattr(message, "date", None))
+                        if date_range and message_date and not date_range.contains(message_date):
+                            continue
                         grouped_id = str(getattr(message, "grouped_id", "") or "")
                         if grouped_id and grouped_id in processed_groups:
                             continue
@@ -187,13 +212,19 @@ class TelegramParser:
                         if grouped_id:
                             processed_groups.add(grouped_id)
                         lead_message = self._lead_message(album_messages)
+                        if not self._has_content(album_messages):
+                            stats["articles_rejected"] += 1
+                            continue
                         stats["posts_found"] += 1
+                        stats["articles_found"] += 1
                         article, created = self._create_article_from_message(source, entity, lead_message)
                         if not created:
                             stats["duplicates"] += 1
+                            stats["articles_skipped_duplicates"] += 1
                             continue
                         stats["media_found"] += self._count_image_candidates(album_messages)
                         stats["new_saved"] += 1
+                        stats["articles_created"] += 1
                         stats["raw_saved"] += 1
                         stats["queued_processing"] += 1
                         newest_message_id = max(newest_message_id, int(getattr(lead_message, "id", 0) or 0))
@@ -205,17 +236,31 @@ class TelegramParser:
                         source.last_message_id = newest_message_id
                     if newest_at:
                         source.last_parsed_at = newest_at
+                    source.last_success_at = datetime.now(tz=UTC)
+                    source.last_error = None
                     self.db.commit()
                 except FloodWaitError as exc:
                     wait_seconds = getattr(exc, "seconds", 0)
-                    stats["errors"].append({"source": source.title, "error": f"FloodWait:{wait_seconds}"})
+                    source.error_count = (source.error_count or 0) + 1
+                    source.last_error = f"FloodWait:{wait_seconds}"
+                    self.db.commit()
+                    stats["errors_count"] += 1
+                    stats["errors"].append({"source_id": source.id, "source": source.title, "error_type": "FloodWait", "error": f"FloodWait:{wait_seconds}"})
                     logger.warning("Telegram FloodWait for source %s: %s seconds", source.title, wait_seconds)
                     await asyncio.sleep(min(wait_seconds, 60))
                 except RPCError as exc:
-                    stats["errors"].append({"source": source.title, "error": exc.__class__.__name__})
+                    source.error_count = (source.error_count or 0) + 1
+                    source.last_error = exc.__class__.__name__
+                    self.db.commit()
+                    stats["errors_count"] += 1
+                    stats["errors"].append({"source_id": source.id, "source": source.title, "error_type": exc.__class__.__name__, "error": str(exc)})
                     logger.exception("Telegram RPC error for source %s", source.title)
                 except Exception as exc:
-                    stats["errors"].append({"source": source.title, "error": str(exc)})
+                    source.error_count = (source.error_count or 0) + 1
+                    source.last_error = str(exc)
+                    self.db.commit()
+                    stats["errors_count"] += 1
+                    stats["errors"].append({"source_id": source.id, "source": source.title, "error_type": exc.__class__.__name__, "error": str(exc)})
                     logger.exception("Telegram parser error for source %s", source.title)
         finally:
             await self.client_service.disconnect()
@@ -224,16 +269,15 @@ class TelegramParser:
 
     def ensure_default_sources(self) -> None:
         changed = False
-        demo = self.db.scalar(select(Source).where(Source.username == "demo_ai_news"))
-        if demo and self.client_service.is_configured() and demo.is_active:
-            demo.is_active = False
-            changed = True
         for source_data in TELEGRAM_SOURCES:
             source = self.db.scalar(select(Source).where(Source.username == source_data["username"]))
             if source:
+                source.name = source.name or source.title
+                changed = True
                 continue
             self.db.add(
                 Source(
+                    name=source_data["title"],
                     title=source_data["title"],
                     username=source_data["username"],
                     type="telegram",
@@ -254,6 +298,13 @@ class TelegramParser:
             if (getattr(message, "message", None) or getattr(message, "text", "") or "").strip():
                 return message
         return messages[0]
+
+    def _has_content(self, messages: list[Any]) -> bool:
+        has_text = any(
+            (getattr(message, "message", None) or getattr(message, "text", "") or "").strip()
+            for message in messages
+        )
+        return has_text or self._count_image_candidates(messages) > 0
 
     def _create_article_from_message(self, source: Source, entity: Any, message: Any) -> tuple[Article, bool]:
         channel_id = int(getattr(entity, "id", 0) or 0)
@@ -297,8 +348,12 @@ class TelegramParser:
             reactions_count=int(reactions_count),
             forwards_count=int(getattr(message, "forwards", 0) or 0),
             source_url=source_url,
+            url=source_url,
+            canonical_url=source_url,
             status="raw",
             text_hash=stable_text_hash(raw_text),
+            content_hash=stable_text_hash(raw_text or source_url or f"{channel_id}:{message_id}"),
+            external_id=f"{channel_id}:{message_id}",
         )
         self.db.add(article)
         self.db.flush()
@@ -433,133 +488,3 @@ class TelegramParser:
         if photo:
             return "photo"
         return "document"
-
-    def _seed_demo_data(self, sources: list[Source]) -> dict[str, Any]:
-        if not self.settings.demo_data_enabled:
-            return {
-                "sources": len(sources),
-                "posts_found": 0,
-                "new_saved": 0,
-                "duplicates": 0,
-                "media_found": 0,
-                "media_downloaded": 0,
-                "media_selected": 0,
-                "errors": [{"source": "telegram", "error": "credentials_not_configured"}],
-            }
-        if not sources:
-            source = self.db.scalar(select(Source).where(Source.username == "demo_ai_news"))
-            if not source:
-                source = Source(
-                    title="Demo AI News",
-                    username="demo_ai_news",
-                    type="telegram",
-                    is_active=True,
-                    trust_score=14,
-                    language="ru",
-                )
-                self.db.add(source)
-                try:
-                    self.db.flush()
-                except IntegrityError:
-                    self.db.rollback()
-                    source = self.db.scalar(select(Source).where(Source.username == "demo_ai_news"))
-                    if not source:
-                        raise
-            sources = [source]
-
-        source = sources[0]
-        existing = self.db.scalar(select(Article).where(Article.telegram_channel_id == 1001))
-        if existing:
-            return {
-                "sources": len(sources),
-                "posts_found": 3,
-                "new_saved": 0,
-                "duplicates": 3,
-                "media_found": 0,
-                "media_downloaded": 0,
-                "media_selected": 0,
-                "errors": [],
-                "mode": "demo",
-            }
-
-        demo_posts = [
-            (
-                1,
-                "OpenAI представила обновление модели для анализа новостных потоков.\n"
-                "Система лучше выделяет факты, убирает кликбейт и объясняет, почему материал важен.",
-                "technology",
-                [("demo-main-ai.jpg", "image/jpeg", 1280, 720, 450000, "photo", "demo-ai-1")],
-            ),
-            (
-                2,
-                "Банки тестируют персональные дайджесты для инвесторов.\n"
-                "Алгоритм объединяет повторяющиеся новости рынка и показывает ссылки на оригиналы.",
-                "business",
-                [("avatar-bank-logo.png", "image/png", 180, 180, 14000, "photo", "demo-bad-logo")],
-            ),
-            (
-                3,
-                "Ученые опубликовали исследование о проверке расхождений в новостях.\n"
-                "Метод сравнивает несколько источников и подсвечивает спорные утверждения.",
-                "science",
-                [
-                    ("research-wide.jpg", "image/jpeg", 1400, 900, 620000, "photo", "demo-science-1"),
-                    ("research-thumb.jpg", "image/jpeg", 320, 180, 32000, "photo", "demo-science-small"),
-                ],
-            ),
-        ]
-        pipeline = ProcessingPipeline(self.db)
-        media_found = 0
-        selected = 0
-        for message_id, raw_text, _topic, media_items in demo_posts:
-            article = Article(
-                source_id=source.id,
-                telegram_message_id=message_id,
-                telegram_channel_id=1001,
-                title="raw",
-                raw_text=raw_text,
-                clean_text="",
-                summary="",
-                language="ru",
-                published_at=datetime.now(tz=UTC),
-                views_count=2500 + message_id * 700,
-                reactions_count=120 + message_id * 20,
-                forwards_count=15 + message_id,
-                source_url=f"https://t.me/{source.username}/{message_id}",
-                status="raw",
-                text_hash=stable_text_hash(raw_text),
-            )
-            self.db.add(article)
-            self.db.flush()
-            candidates = [
-                MediaCandidate(
-                    telegram_message_id=message_id,
-                    source_id=source.id,
-                    local_path=None,
-                    original_filename=filename,
-                    mime_type=mime_type,
-                    width=width,
-                    height=height,
-                    file_size=file_size,
-                    media_kind=kind,
-                    perceptual_hash=phash,
-                    is_attached_photo=True,
-                    has_caption=True,
-                )
-                for filename, mime_type, width, height, file_size, kind, phash in media_items
-            ]
-            media_found += len(candidates)
-            pipeline.process_article(article, candidates)
-            selected += 1 if article.selected_media_id else 0
-        self.db.commit()
-        return {
-            "sources": len(sources),
-            "posts_found": len(demo_posts),
-            "new_saved": len(demo_posts),
-            "duplicates": 0,
-            "media_found": media_found,
-            "media_downloaded": 0,
-            "media_selected": selected,
-            "errors": [],
-            "mode": "demo",
-        }

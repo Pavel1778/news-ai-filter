@@ -1,4 +1,5 @@
 from app.models.news import Article, DedupCluster, MediaAsset
+from app.models.parser import ParserError, ParserRun
 from app.models.preferences import UserPreference
 from app.models.source import Source
 from app.models.user import User
@@ -8,6 +9,8 @@ __all__ = [
     "Article",
     "DedupCluster",
     "MediaAsset",
+    "ParserError",
+    "ParserRun",
     "Source",
     "User",
     "UserEvent",

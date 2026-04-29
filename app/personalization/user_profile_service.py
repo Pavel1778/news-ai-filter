@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from app.models.news import Article
+from app.personalization.llm_personalizer import LLMPersonalizer
 
 
 DEFAULT_PROFILE_PATH = Path("data/user_profile.json")
@@ -15,6 +16,7 @@ DEFAULT_USER_ID = 1
 class UserProfileService:
     def __init__(self, storage_path: Path | str = DEFAULT_PROFILE_PATH) -> None:
         self.storage_path = Path(storage_path)
+        self.llm_personalizer = LLMPersonalizer()
 
     def get_profile(self, user_id: int = DEFAULT_USER_ID) -> dict[str, Any]:
         data = self._read()
@@ -104,6 +106,14 @@ class UserProfileService:
             key=lambda cluster: self.personalized_score(cluster[0], profile),
             reverse=True,
         )
+        llm_ranked, llm_reasons = self.llm_personalizer.rank_clusters(
+            personalized,
+            profile,
+            self.personalized_score,
+        )
+        if llm_reasons:
+            personalized = llm_ranked
+            reasons.update(llm_reasons)
         return personalized, reasons
 
     def personalized_score(self, article: Article, profile: dict[str, Any] | None = None) -> float:

@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
@@ -497,8 +497,11 @@
           </label>
           <label><span>Дата</span>
             <select id="period">
-              <option value="24h">24h</option>
-              <option value="7d">7d</option>
+              <option value="today">Сегодня</option>
+              <option value="yesterday">Вчера</option>
+              <option value="day_before_yesterday">Позавчера</option>
+              <option value="last_24h">24h</option>
+              <option value="last_7d">7d</option>
               <option value="all">All</option>
             </select>
           </label>
@@ -670,7 +673,10 @@
       const visible = activeTab === "fav"
         ? articles.filter((item) => favorites.includes(item.id))
         : articles;
-      feed.innerHTML = visible.map(articleTemplate).join("") || `<div class="empty">Пусто</div>`;
+      const emptyText = activeSearch
+        ? "Ничего не найдено."
+        : "Новостей за выбранный период пока нет. Добавьте источники или запустите парсер.";
+      feed.innerHTML = visible.map(articleTemplate).join("") || `<div class="empty">${emptyText}</div>`;
       document.querySelectorAll("[data-action]").forEach((button) => {
         button.addEventListener("click", () => handleArticleAction(Number(button.dataset.id), button.dataset.action));
       });
@@ -680,13 +686,23 @@
       document.querySelectorAll("[data-debug]").forEach((button) => {
         button.addEventListener("click", () => loadDebug(Number(button.dataset.debug)));
       });
+      document.querySelectorAll("img[data-fallback]").forEach((img) => {
+        img.addEventListener("error", () => {
+          const fallback = img.dataset.fallback;
+          if (fallback && img.src !== fallback) {
+            img.src = fallback;
+          }
+        }, { once: true });
+      });
     }
 
     function articleTemplate(article) {
       const fact = article.fact_check || {};
       const media = article.selected_media;
-      const image = media?.public_url
-        ? `<div class="article-image"><img src="${media.public_url}" alt=""></div>`
+      const imageUrl = media?.public_url || article.image_url;
+      const fallbackImageUrl = article.fallback_image_url || imageUrl;
+      const image = imageUrl
+        ? `<div class="article-image"><img src="${escapeHtml(imageUrl)}" data-fallback="${escapeHtml(fallbackImageUrl || "")}" alt=""></div>`
         : `<div class="article-image placeholder"><span>${escapeHtml(article.topic || "news")}</span></div>`;
       const theses = (article.bullet_points || [article.summary]).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
       const description = escapeHtml(article.summary || (article.bullet_points || [])[0] || "");
@@ -774,11 +790,12 @@
         remove_clickbait: removeClickbait ? "true" : "false",
         limit: "50"
       });
-      if (selectedPreset) params.set("preset", selectedPreset);
+      if (selectedPreset && !activeSearch) params.set("preset", selectedPreset);
       if (topicEl.value) params.set("topic", topicEl.value);
-      if (activeSearch) params.set("search", activeSearch);
-      if (instructionEl.value.trim()) params.set("instruction", instructionEl.value.trim());
-      const response = await fetch(`/articles?${params}`);
+      if (!activeSearch && instructionEl.value.trim()) params.set("instruction", instructionEl.value.trim());
+      if (activeSearch) params.set("q", activeSearch);
+      const endpoint = activeSearch ? "/articles/search" : "/articles";
+      const response = await fetch(`${endpoint}?${params}`);
       const payload = await response.json();
       articles = (payload.items || []).filter((item) => !hiddenLocal.has(item.id));
       statusEl.textContent = `${articles.length}/${payload.total || 0}`;
@@ -807,7 +824,7 @@
       panelEl.classList.add("open");
     }
 
-    async function runParser() {
+    async function runParser(reload = true) {
       runEl.disabled = true;
       statusEl.textContent = "Сбор";
       try {
@@ -815,14 +832,14 @@
           method: "POST",
           headers: {"content-type": "application/json"},
           body: JSON.stringify({
-            limit: activeSearch && !selectedPreset ? 5 : 25,
-            preset: selectedPreset || null,
-            instruction: instructionEl.value.trim() || null
+            limit: activeSearch ? 15 : 25,
+            period: periodEl.value === "all" ? "last_24h" : periodEl.value,
+            query: activeSearch || instructionEl.value.trim() || null
           })
         });
         const payload = await response.json();
-        statusEl.textContent = response.ok ? `+${payload.new_saved}` : (payload.detail || "ошибка");
-        await loadFeed();
+        statusEl.textContent = response.ok ? `+${payload.articles_created || 0}` : (payload.detail || "ошибка");
+        if (reload) await loadFeed();
       } finally {
         runEl.disabled = false;
       }
@@ -843,9 +860,10 @@
       if (activeSearch) {
         selectedPreset = "";
         topicEl.value = "";
-        periodEl.value = "all";
+        if (periodEl.value === "all") periodEl.value = "last_7d";
         localStorage.removeItem("pixelnews:preset");
         renderPresetButtons();
+        await runParser(false);
       }
       await loadFeed();
     }
@@ -968,3 +986,4 @@
   </script>
 </body>
 </html>
+

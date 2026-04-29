@@ -27,7 +27,7 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def init_db() -> None:
-    from app.models import news, preferences, source, user, user_events  # noqa: F401
+    from app.models import news, parser, preferences, source, user, user_events  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     _ensure_runtime_schema()
@@ -41,16 +41,43 @@ def _ensure_runtime_schema() -> None:
     with engine.begin() as connection:
         if "sources" in tables:
             source_columns = {column["name"] for column in inspector.get_columns("sources")}
-            if "last_parsed_at" not in source_columns:
-                connection.execute(text("ALTER TABLE sources ADD COLUMN last_parsed_at DATETIME"))
-            if "last_message_id" not in source_columns:
-                connection.execute(text("ALTER TABLE sources ADD COLUMN last_message_id INTEGER"))
+            _add_column(connection, source_columns, "sources", "name", "VARCHAR(255)")
+            _add_column(connection, source_columns, "sources", "url", "VARCHAR(1024)")
+            _add_column(connection, source_columns, "sources", "rss_url", "VARCHAR(1024)")
+            _add_column(connection, source_columns, "sources", "last_parsed_at", "DATETIME")
+            _add_column(connection, source_columns, "sources", "last_success_at", "DATETIME")
+            _add_column(connection, source_columns, "sources", "last_error", "TEXT")
+            _add_column(connection, source_columns, "sources", "error_count", "INTEGER NOT NULL DEFAULT 0")
+            _add_column(connection, source_columns, "sources", "last_message_id", "INTEGER")
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_sources_last_parsed_at ON sources (last_parsed_at)"))
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_sources_last_message_id ON sources (last_message_id)"))
+            connection.execute(text("CREATE INDEX IF NOT EXISTS ix_sources_last_success_at ON sources (last_success_at)"))
         if "articles" in tables:
             article_columns = {column["name"] for column in inspector.get_columns("articles")}
-            if "raw_payload" not in article_columns:
-                connection.execute(text("ALTER TABLE articles ADD COLUMN raw_payload TEXT NOT NULL DEFAULT ''"))
+            _add_column(connection, article_columns, "articles", "external_id", "VARCHAR(512)")
+            _add_column(connection, article_columns, "articles", "url", "VARCHAR(1024)")
+            _add_column(connection, article_columns, "articles", "canonical_url", "VARCHAR(1024)")
+            _add_column(connection, article_columns, "articles", "image_url", "VARCHAR(1024)")
+            _add_column(connection, article_columns, "articles", "search_vector", "TEXT NOT NULL DEFAULT ''")
+            _add_column(connection, article_columns, "articles", "embedding", "TEXT")
+            _add_column(connection, article_columns, "articles", "keywords", "TEXT NOT NULL DEFAULT ''")
+            _add_column(connection, article_columns, "articles", "entities", "TEXT NOT NULL DEFAULT ''")
+            _add_column(connection, article_columns, "articles", "author", "VARCHAR(255)")
+            _add_column(connection, article_columns, "articles", "published_at_is_estimated", "BOOLEAN NOT NULL DEFAULT 0")
+            _add_column(connection, article_columns, "articles", "reject_reason", "TEXT")
+            _add_column(connection, article_columns, "articles", "content_hash", "VARCHAR(64)")
+            _add_column(connection, article_columns, "articles", "raw_payload", "TEXT NOT NULL DEFAULT ''")
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_articles_text_hash ON articles (text_hash)"))
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_articles_source_url ON articles (source_url)"))
+            connection.execute(text("CREATE INDEX IF NOT EXISTS ix_articles_url ON articles (url)"))
+            connection.execute(text("CREATE INDEX IF NOT EXISTS ix_articles_canonical_url ON articles (canonical_url)"))
+            connection.execute(text("CREATE INDEX IF NOT EXISTS ix_articles_content_hash ON articles (content_hash)"))
+            connection.execute(text("CREATE INDEX IF NOT EXISTS ix_articles_external_id ON articles (external_id)"))
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_articles_source_status_published ON articles (source_id, status, published_at)"))
+
+
+def _add_column(connection, existing_columns: set[str], table: str, column: str, ddl: str) -> None:
+    if column in existing_columns:
+        return
+    connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+    existing_columns.add(column)

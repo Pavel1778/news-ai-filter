@@ -23,7 +23,12 @@ def create_source(payload: SourceCreate, db: Session = Depends(db_session)) -> S
         existing = db.scalar(select(Source).where(Source.username == payload.username))
         if existing:
             raise HTTPException(status_code=409, detail="Source username already exists")
-    source = Source(**payload.model_dump())
+    data = payload.model_dump()
+    data["title"] = data.get("title") or data.get("name")
+    data["name"] = data.get("name") or data.get("title")
+    if data.get("rss_url") and not data.get("invite_link"):
+        data["invite_link"] = data["rss_url"]
+    source = Source(**data)
     db.add(source)
     db.commit()
     db.refresh(source)
@@ -35,9 +40,15 @@ def update_source(source_id: int, payload: SourceUpdate, db: Session = Depends(d
     source = db.get(Source, source_id)
     if not source:
         raise HTTPException(status_code=404, detail="Source not found")
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    data = payload.model_dump(exclude_unset=True)
+    if "name" in data and "title" not in data:
+        data["title"] = data["name"]
+    if "title" in data and "name" not in data:
+        data["name"] = data["title"]
+    if "rss_url" in data and "invite_link" not in data:
+        data["invite_link"] = data["rss_url"]
+    for key, value in data.items():
         setattr(source, key, value)
     db.commit()
     db.refresh(source)
     return source
-

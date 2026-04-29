@@ -1,0 +1,529 @@
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from difflib import SequenceMatcher
+
+from app.models.news import Article
+from app.search.indexing import STOP_WORDS
+from app.utils.text_utils import normalize_for_hash
+
+
+ALLOWED_SHORT_WORDS = {"ai", "ии", "ml", "vr", "ar", "btc", "it"}
+
+CONCEPTS: dict[str, set[str]] = {
+    "ai": {
+        "ai",
+        "artificial intelligence",
+        "machine learning",
+        "neural",
+        "neural network",
+        "openai",
+        "chatgpt",
+        "llm",
+        "gpt",
+        "ии",
+        "искусственный интеллект",
+        "нейросеть",
+        "нейросети",
+        "нейронная сеть",
+        "машинное обучение",
+    },
+    "crypto": {
+        "bitcoin",
+        "btc",
+        "crypto",
+        "cryptocurrency",
+        "blockchain",
+        "ethereum",
+        "биткоин",
+        "биткоина",
+        "крипто",
+        "криптовалюта",
+        "блокчейн",
+        "эфириум",
+    },
+    "sanctions": {
+        "sanctions",
+        "restrictions",
+        "санкции",
+        "санкций",
+        "санкционный",
+        "ограничения",
+        "запрет",
+    },
+    "startups": {
+        "startup",
+        "startups",
+        "venture",
+        "funding",
+        "investment",
+        "стартап",
+        "стартапы",
+        "венчур",
+        "инвестиции",
+        "раунд",
+    },
+    "games": {
+        "esports",
+        "cybersport",
+        "gaming",
+        "dota",
+        "cs2",
+        "counter strike",
+        "valorant",
+        "steam",
+        "playstation",
+        "xbox",
+        "киберспорт",
+        "киберспортивный",
+        "игры",
+        "игровой",
+    },
+    "business": {
+        "business",
+        "company",
+        "companies",
+        "market",
+        "markets",
+        "stocks",
+        "бизнес",
+        "компания",
+        "компании",
+        "рынок",
+        "акции",
+    },
+    "politics": {
+        "government",
+        "election",
+        "minister",
+        "parliament",
+        "policy",
+        "власти",
+        "правительство",
+        "выборы",
+        "министр",
+        "госдума",
+    },
+    "science": {
+        "science",
+        "space",
+        "research",
+        "medicine",
+        "исследование",
+        "наука",
+        "космос",
+        "медицина",
+    },
+}
+
+TOPIC_CONCEPTS = {
+    "ai": {"ai", "technology"},
+    "crypto": {"crypto", "business"},
+    "sanctions": {"politics", "business", "world"},
+    "startups": {"startups", "business", "technology"},
+    "games": {"games"},
+    "business": {"business"},
+    "politics": {"politics", "world"},
+    "science": {"science", "technology"},
+}
+
+CONCEPT_STRONG_ALIASES: dict[str, set[str]] = {
+    "ai": {"ai", "ии", "openai", "chatgpt", "gpt", "llm", "нейросеть", "нейросети"},
+    "crypto": {"bitcoin", "btc", "биткоин", "крипто", "криптовалюта", "ethereum", "эфириум"},
+    "sanctions": {"санкции", "санкций", "санкционный", "sanctions", "restrictions"},
+    "startups": {"startup", "startups", "стартап", "стартапы", "венчур", "инвестиции"},
+    "games": {"esports", "cybersport", "dota", "cs2", "valorant", "киберспорт", "киберспортивный"},
+}
+
+
+@dataclass(frozen=True)
+class HybridSearchQuery:
+    raw: str
+    normalized: str
+    tokens: list[str]
+    concepts: set[str]
+    expanded_terms: set[str]
+
+    @property
+    def has_signal(self) -> bool:
+        return bool(self.tokens or self.concepts)
+
+
+@dataclass(frozen=True)
+class SearchMatch:
+    article: Article
+    score: float
+    matched_reason: str
+
+
+def parse_hybrid_query(q: str | None) -> HybridSearchQuery:
+    raw = " ".join((q or "").strip().split())
+    normalized = normalize_for_hash(raw)
+    tokens: list[str] = []
+    for token in normalized.split():
+        if token in STOP_WORDS:
+            continue
+        if len(token) < 3 and token not in ALLOWED_SHORT_WORDS:
+            continue
+        if token not in tokens:
+            tokens.append(token)
+    concepts = _concepts_for_text(normalized)
+    expanded = set(tokens)
+    for concept in concepts:
+        expanded.update(_normalized_concept_terms(concept))
+    return HybridSearchQuery(raw=raw, normalized=normalized, tokens=tokens[:14], concepts=concepts, expanded_terms=expanded)
+
+
+def rank_articles(articles: list[Article], query: HybridSearchQuery) -> list[Article]:
+    if not query.raw:
+        ranked = sorted(
+            articles,
+            key=lambda article: (
+                article.final_score or 0,
+                article.importance_score or 0,
+                article.published_at or datetime.min.replace(tzinfo=UTC),
+            ),
+            reverse=True,
+        )
+        for article in ranked:
+            setattr(article, "_search_relevance_score", article.relevance_score or article.final_score or 0)
+            setattr(article, "_matched_reason", None)
+        return ranked
+
+    if not query.has_signal:
+        return []
+
+    matches: list[SearchMatch] = []
+    for article in articles:
+        match = score_article(article, query)
+        if match and _passes_relevance_gate(match, query):
+            matches.append(match)
+
+    matches.sort(
+        key=lambda item: (
+            item.score,
+            item.article.importance_score or 0,
+            item.article.final_score or 0,
+            item.article.published_at or datetime.min.replace(tzinfo=UTC),
+        ),
+        reverse=True,
+    )
+    ranked = [match.article for match in matches]
+    for match in matches:
+        setattr(match.article, "_search_relevance_score", round(match.score, 3))
+        setattr(match.article, "_matched_reason", match.matched_reason)
+    return ranked
+
+
+def candidate_terms(query: HybridSearchQuery) -> list[str]:
+    if not query.has_signal:
+        return []
+    terms = set(query.tokens)
+    for concept in query.concepts:
+        terms.update(_query_concept_terms(concept, query))
+    for term in list(terms):
+        stem = _rough_stem(term)
+        if stem:
+            terms.add(stem)
+    return sorted(
+        {
+            term
+            for term in terms
+            if term and term not in STOP_WORDS and (len(term) >= 3 or term in ALLOWED_SHORT_WORDS)
+        },
+        key=lambda item: (-len(item), item),
+    )[:24]
+
+
+def score_article(article: Article, query: HybridSearchQuery) -> SearchMatch | None:
+    source_text = ""
+    if article.source:
+        source_text = " ".join(part for part in (article.source.name, article.source.title, article.source.username) if part)
+    fields = {
+        "title": normalize_for_hash(article.title),
+        "summary": normalize_for_hash(article.summary),
+        "clean_text": normalize_for_hash(article.clean_text),
+        "topic": normalize_for_hash(article.topic),
+        "source": normalize_for_hash(source_text),
+        "keywords": _json_text(article.keywords),
+        "entities": _json_text(article.entities),
+        "search_vector": article.search_vector or "",
+    }
+    full_text = " ".join(value for value in fields.values() if value)
+    score = 0.0
+    reason = ""
+
+    if query.normalized and query.normalized in fields["title"]:
+        score += 160
+        reason = "Совпадение в заголовке"
+    elif query.normalized and query.normalized in fields["summary"]:
+        score += 95
+        reason = "Смысловое совпадение с кратким описанием"
+    elif query.normalized and len(query.normalized) >= 8 and query.normalized in fields["clean_text"]:
+        score += 55
+        reason = "Похожая новость по содержанию"
+
+    exact_title = _matched_terms(query.expanded_terms, fields["title"])
+    exact_summary = _matched_terms(query.expanded_terms, fields["summary"])
+    exact_text = _matched_terms(query.expanded_terms, fields["clean_text"])
+    exact_topic_source = _matched_terms(query.expanded_terms, f"{fields['topic']} {fields['source']}")
+    exact_keywords = _matched_terms(query.expanded_terms, f"{fields['keywords']} {fields['entities']}")
+
+    score += len(exact_title) * 34
+    score += len(exact_summary) * 24
+    score += len(exact_text) * 10
+    score += len(exact_topic_source) * 8
+    score += len(exact_keywords) * 26
+
+    fuzzy_title = _fuzzy_matches(query.tokens, fields["title"])
+    fuzzy_summary = _fuzzy_matches(query.tokens, fields["summary"])
+    score += fuzzy_title * 10
+    score += fuzzy_summary * 7
+
+    concept_score, concept_reason = _concept_score(article, query, fields, full_text)
+    score += concept_score
+    score += _embedding_score(query, article) * 100
+
+    if not reason:
+        if exact_title or fuzzy_title:
+            reason = "Совпадение в заголовке"
+        elif concept_reason:
+            reason = concept_reason
+        elif exact_summary:
+            reason = "Найдено по смыслу запроса"
+        elif exact_text:
+            reason = "Похожая новость по содержанию"
+        elif exact_topic_source:
+            reason = "Совпадение по теме"
+
+    if not reason:
+        return None
+
+    freshness = _freshness_score(article)
+    importance = min(float(article.importance_score or article.final_score or 0), 100.0) / 20.0
+    final_score = score + freshness + importance
+    return SearchMatch(article=article, score=final_score, matched_reason=reason)
+
+
+def _passes_relevance_gate(match: SearchMatch, query: HybridSearchQuery) -> bool:
+    if query.concepts:
+        if not _article_has_query_concept(match.article, query):
+            return query.normalized in normalize_for_hash(match.article.title)
+        return match.score >= 55
+    if match.score >= 42:
+        return True
+    if len(query.tokens) == 1:
+        return match.score >= 18
+    useful_terms = [token for token in query.tokens if token not in STOP_WORDS]
+    return bool(useful_terms) and match.score >= max(32, min(56, len(useful_terms) * 16))
+
+
+def _article_has_query_concept(article: Article, query: HybridSearchQuery) -> bool:
+    topic = (article.topic or "").lower()
+    source_text = ""
+    if article.source:
+        source_text = " ".join(part for part in (article.source.name, article.source.title, article.source.username) if part)
+    text = normalize_for_hash(
+        " ".join(
+            part
+            for part in (
+                article.title,
+                article.summary,
+                article.clean_text,
+                article.keywords,
+                article.entities,
+                source_text,
+            )
+            if part
+        )
+    )
+    for concept in query.concepts:
+        if _matched_terms(_query_concept_terms(concept, query), text):
+            return True
+    return False
+
+
+def _query_concept_terms(concept: str, query: HybridSearchQuery) -> set[str]:
+    anchors: set[str] = set()
+    query_words = set(query.normalized.split())
+    query_stems = {_rough_stem(token) for token in query_words}
+    for term in _normalized_concept_terms(concept):
+        term_words = set(term.split())
+        if " " in term:
+            if term in query.normalized:
+                anchors.add(term)
+                anchors.update(term_words)
+        else:
+            term_stem = _rough_stem(term)
+            if term in query_words or (term_stem and term_stem in query_stems):
+                anchors.add(term)
+    anchors.update(normalize_for_hash(term) for term in CONCEPT_STRONG_ALIASES.get(concept, set()))
+    return anchors or _normalized_concept_terms(concept)
+
+
+def _concept_score(
+    article: Article,
+    query: HybridSearchQuery,
+    fields: dict[str, str],
+    full_text: str,
+) -> tuple[float, str]:
+    score = 0.0
+    matched = False
+    topic = (article.topic or "").lower()
+    for concept in query.concepts:
+        concept_terms = _normalized_concept_terms(concept)
+        topic_match = topic in TOPIC_CONCEPTS.get(concept, set())
+        title_summary_match = bool(_matched_terms(concept_terms, f"{fields['title']} {fields['summary']}"))
+        full_text_match = bool(_matched_terms(concept_terms, full_text))
+        if topic_match:
+            score += 8
+        if title_summary_match:
+            score += 44
+            matched = True
+        elif full_text_match:
+            score += 24
+            matched = True
+    return (score, "Найдено по смыслу запроса" if matched else "")
+
+
+def _concepts_for_text(text: str) -> set[str]:
+    concepts: set[str] = set()
+    normalized = normalize_for_hash(text)
+    words = set(normalized.split())
+    for concept, terms in CONCEPTS.items():
+        for term in terms:
+            normalized_term = normalize_for_hash(term)
+            if " " in normalized_term:
+                if normalized_term in normalized:
+                    concepts.add(concept)
+                    break
+            elif normalized_term in words:
+                concepts.add(concept)
+                break
+    return concepts
+
+
+def _normalized_concept_terms(concept: str) -> set[str]:
+    terms = set()
+    for term in CONCEPTS.get(concept, set()):
+        normalized = normalize_for_hash(term)
+        if normalized:
+            terms.add(normalized)
+            terms.update(normalized.split())
+    return {term for term in terms if term and term not in STOP_WORDS}
+
+
+def _matched_terms(terms: set[str], text: str) -> set[str]:
+    if not terms or not text:
+        return set()
+    words = set(text.split())
+    matched = set()
+    for term in terms:
+        if not term or term in STOP_WORDS:
+            continue
+        if " " in term:
+            if term in text:
+                matched.add(term)
+            continue
+        if term in words or (len(term) >= 5 and term in text):
+            matched.add(term)
+            continue
+        stem = _rough_stem(term)
+        if stem and any(word.startswith(stem) for word in words):
+            matched.add(term)
+    return matched
+
+
+def _fuzzy_matches(tokens: list[str], text: str) -> int:
+    if not tokens or not text:
+        return 0
+    words = set(text.split())
+    count = 0
+    for token in tokens:
+        if len(token) < 5:
+            continue
+        stem = _rough_stem(token)
+        if stem and any(word.startswith(stem) for word in words):
+            count += 1
+            continue
+        if any(SequenceMatcher(None, token, word).ratio() >= 0.86 for word in words if abs(len(word) - len(token)) <= 2):
+            count += 1
+    return count
+
+
+def _rough_stem(token: str) -> str:
+    endings = (
+        "иями",
+        "ями",
+        "ами",
+        "ого",
+        "ему",
+        "ыми",
+        "ими",
+        "иях",
+        "ах",
+        "ях",
+        "ом",
+        "ем",
+        "ой",
+        "ый",
+        "ий",
+        "ая",
+        "ое",
+        "ые",
+        "их",
+        "ых",
+        "tion",
+        "ing",
+        "ies",
+        "ed",
+        "s",
+        "а",
+        "е",
+        "у",
+        "ы",
+        "и",
+    )
+    for ending in endings:
+        if token.endswith(ending) and len(token) - len(ending) >= 4:
+            return token[: -len(ending)]
+    return token if len(token) >= 5 else ""
+
+
+def _json_text(value: str | None) -> str:
+    if not value:
+        return ""
+    try:
+        parsed = json.loads(value)
+    except (TypeError, json.JSONDecodeError):
+        return normalize_for_hash(value)
+    if isinstance(parsed, list):
+        return normalize_for_hash(" ".join(str(item) for item in parsed))
+    return normalize_for_hash(str(parsed))
+
+
+def _freshness_score(article: Article) -> float:
+    if not article.published_at:
+        return 0.0
+    published_at = article.published_at
+    if published_at.tzinfo is None:
+        published_at = published_at.replace(tzinfo=UTC)
+    age_hours = max((datetime.now(tz=UTC) - published_at.astimezone(UTC)).total_seconds() / 3600, 0)
+    if age_hours <= 24:
+        return 8.0
+    if age_hours <= 72:
+        return 4.0
+    if age_hours <= 168:
+        return 2.0
+    return 0.0
+
+
+def _embedding_score(query: HybridSearchQuery, article: Article) -> float:
+    # Architecture hook for future vector search. When embeddings are stored as
+    # normalized vectors, this function can return cosine similarity and the
+    # caller will blend it into the same relevance score.
+    if not getattr(article, "embedding", None):
+        return 0.0
+    return 0.0

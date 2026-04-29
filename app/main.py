@@ -6,15 +6,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import select
 
 from app.api import auth, health, news, onboarding, user
 from app.config import get_settings
 from app.core.db import SessionLocal, init_db
 from app.ingestion.loader import IngestionLoader
-from app.models.news import Article
 from app.processing.background_worker import BackgroundArticleProcessor
 
 
@@ -22,11 +20,6 @@ from app.processing.background_worker import BackgroundArticleProcessor
 async def lifespan(app: FastAPI):
     init_db()
     settings = get_settings()
-    if settings.demo_data_enabled:
-        with SessionLocal() as db:
-            has_articles = db.scalar(select(Article.id).limit(1))
-            if not has_articles:
-                await IngestionLoader(db).run()
     tasks: list[asyncio.Task] = []
     if settings.background_ingest_enabled:
         tasks.append(asyncio.create_task(_ingest_loop(settings.background_ingest_interval_seconds)))
@@ -83,5 +76,14 @@ async def _processing_loop(interval_seconds: int, batch_size: int) -> None:
 
 
 @app.get("/", include_in_schema=False)
-def index() -> FileResponse:
-    return FileResponse(Path(__file__).parent / "frontend" / "minimal_feed_page.html")
+def index() -> HTMLResponse:
+    html = (Path(__file__).parent / "frontend" / "minimal_feed_page.html").read_text(encoding="utf-8-sig")
+    return HTMLResponse(
+        content=html,
+        media_type="text/html; charset=utf-8",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )

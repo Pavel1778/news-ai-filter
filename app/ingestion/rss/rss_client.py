@@ -6,6 +6,8 @@ from typing import Any
 
 import httpx
 
+from app.config import get_settings
+
 
 @dataclass(slots=True)
 class ImageProbe:
@@ -19,30 +21,71 @@ class RSSClient:
     def __init__(self, timeout: float = 12.0) -> None:
         self.timeout = timeout
         self._client: httpx.AsyncClient | None = None
+        self._playwright: Any | None = None
+        self._request_context: Any | None = None
+        self._use_playwright = get_settings().parser_engine.lower() == "playwright_selectolax"
 
     async def __aenter__(self) -> "RSSClient":
-        self._client = httpx.AsyncClient(
-            timeout=self.timeout,
-            follow_redirects=True,
-            headers={"User-Agent": "NewsAIFilterMVP/0.1"},
-            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
-        )
+        if self._use_playwright:
+            try:
+                from playwright.async_api import async_playwright
+
+                self._playwright = await async_playwright().start()
+                self._request_context = await self._playwright.request.new_context(
+                    user_agent="NewsAIFilterMVP/0.1",
+                    ignore_https_errors=True,
+                )
+            except Exception:
+                self._playwright = None
+                self._request_context = None
+        if self._request_context is None:
+            self._client = httpx.AsyncClient(
+                timeout=self.timeout,
+                follow_redirects=True,
+                headers={"User-Agent": "NewsAIFilterMVP/0.1"},
+                limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+            )
         return self
 
     async def __aexit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        if self._request_context is not None:
+            await self._request_context.dispose()
+            self._request_context = None
+        if self._playwright is not None:
+            await self._playwright.stop()
+            self._playwright = None
         if self._client is not None:
             await self._client.aclose()
             self._client = None
 
     async def fetch(self, url: str) -> bytes:
-        response = await self._get(url)
+        if self._request_context is not None:
+            response = await self._request_context.get(url, timeout=self.timeout * 1000)
+            if not response.ok:
+                raise httpx.HTTPStatusError(
+                    f"Playwright request failed with HTTP {response.status}",
+                    request=httpx.Request("GET", url),
+                    response=httpx.Response(response.status),
+                )
+            return await response.body()
+        response = await self._get_httpx(url)
         response.raise_for_status()
         return response.content
 
     async def probe_image(self, url: str) -> ImageProbe:
         headers = {"User-Agent": "NewsAIFilterMVP/0.1", "Range": "bytes=0-65535"}
         try:
-            response = await self._get(url, headers=headers)
+            if self._request_context is not None:
+                response = await self._request_context.get(url, headers=headers, timeout=self.timeout * 1000)
+                if not response.ok:
+                    return ImageProbe()
+                body = await response.body()
+                content_type = response.headers.get("content-type", "").split(";")[0].lower() or None
+                content_length = response.headers.get("content-length")
+                file_size = int(content_length) if content_length and content_length.isdigit() else None
+                width, height = parse_image_dimensions(body)
+                return ImageProbe(width=width, height=height, file_size=file_size, mime_type=content_type)
+            response = await self._get_httpx(url, headers=headers)
             response.raise_for_status()
         except httpx.HTTPError:
             return ImageProbe()
@@ -53,7 +96,7 @@ class RSSClient:
         width, height = parse_image_dimensions(response.content)
         return ImageProbe(width=width, height=height, file_size=file_size, mime_type=content_type)
 
-    async def _get(self, url: str, headers: dict[str, str] | None = None) -> httpx.Response:
+    async def _get_httpx(self, url: str, headers: dict[str, str] | None = None) -> httpx.Response:
         if self._client is not None:
             return await self._client.get(url, headers=headers)
         async with httpx.AsyncClient(

@@ -1,27 +1,8 @@
-# News AI Filter MVP
+# PixelNews
 
-Backend MVP for news filtering with the updated `ТЗ_СПО/message.txt` architecture: FastAPI API layer, core/services/parsers separation, RSS + Telegram ingestion, AI filtering, media candidate scoring, deduplication, ranking, personalization, and a Next.js frontend scaffold.
+FastAPI backend for real news ingestion, database-backed feed/search, parser logs, deduplication, ranking, personalization, and a minimal frontend at `/`.
 
-## What is included
-
-- FastAPI app with `/articles`, `/sources`, `/parser/run`, Telegram auth endpoints, and media debug endpoints.
-- SQLAlchemy models for sources, articles, media assets, clusters, users, and preferences.
-- RSS parser for media outlets while Telegram API access is postponed.
-- Telethon parser layer that uses a user Telegram account, not bot API.
-- Rule-based MVP AI interfaces for summary, topic, importance, and image relevance.
-- Media selector that records why each image was selected or rejected.
-- Deduplication by normalized text hash and title similarity.
-- Clustered feed: one event becomes one visible news post.
-- Diverse default feed: broad view caps repeated topics, while a selected topic shows more items.
-- Thesis compression and basic source-based fact checking.
-- User instruction filtering through a rule-based fallback or optional neural provider.
-- User-selected summary volume: short, medium, or detailed.
-- Clickbait scoring and default clickbait removal in the feed.
-- Minimal frontend at `/` for feed filtering and media debug checks.
-- Next.js scaffold in `frontend/` with login, onboarding, feed, and profile pages.
-- Docker Compose with app, worker, PostgreSQL, and Redis.
-
-## Local run without Docker
+## Local Run
 
 ```bash
 py -m pip install -r requirements.txt
@@ -30,58 +11,97 @@ py -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Open `http://127.0.0.1:8000`.
 
-Optional Next.js client scaffold:
+The local `.env` uses SQLite by default. PostgreSQL is supported through `DATABASE_URL`.
+
+## Sources
+
+Add an RSS source:
 
 ```bash
-cd frontend
-npm install
-npm run dev
+curl -X POST http://127.0.0.1:8000/sources ^
+  -H "Content-Type: application/json" ^
+  -d "{\"name\":\"Example RSS\",\"title\":\"Example RSS\",\"type\":\"rss\",\"rss_url\":\"https://example.com/rss\",\"is_active\":true}"
 ```
 
-The local `.env` uses SQLite. `/parser/run` collects RSS news without Telegram credentials.
-
-## Docker run
+Add a website source:
 
 ```bash
-docker compose up --build
+curl -X POST http://127.0.0.1:8000/sources ^
+  -H "Content-Type: application/json" ^
+  -d "{\"name\":\"Example Site\",\"title\":\"Example Site\",\"type\":\"website\",\"url\":\"https://example.com/news\",\"is_active\":true}"
 ```
 
-Open `http://127.0.0.1:8000`.
+Telegram sources require Telethon credentials and authorization through `/auth/telegram/start` and `/auth/telegram/confirm`.
 
-## Telegram setup
+## Parser
 
-Fill these values in `.env` or Docker environment:
+Run parser for today:
 
-```env
-TELEGRAM_API_ID=
-TELEGRAM_API_HASH=
-TELEGRAM_PHONE=
-TELEGRAM_PASSWORD=
-TELEGRAM_SESSION_NAME=news_ai_filter
+```bash
+curl -X POST http://127.0.0.1:8000/parser/run ^
+  -H "Content-Type: application/json" ^
+  -d "{\"period\":\"today\"}"
 ```
 
-Session files are ignored by git. Do not commit `.env`, `*.session`, phone numbers, API hashes, or Telegram session journals.
+Run parser for yesterday:
+
+```bash
+curl -X POST http://127.0.0.1:8000/parser/run ^
+  -H "Content-Type: application/json" ^
+  -d "{\"period\":\"yesterday\"}"
+```
+
+Run parser for the day before yesterday:
+
+```bash
+curl -X POST http://127.0.0.1:8000/parser/run ^
+  -H "Content-Type: application/json" ^
+  -d "{\"period\":\"day_before_yesterday\"}"
+```
+
+Other supported periods are `last_24h`, `last_7d`, and `custom`:
+
+```bash
+curl -X POST http://127.0.0.1:8000/parser/run ^
+  -H "Content-Type: application/json" ^
+  -d "{\"period\":\"custom\",\"date_from\":\"2026-04-28T00:00:00+03:00\",\"date_to\":\"2026-04-29T00:00:00+03:00\"}"
+```
+
+The parser saves only real parsed articles. If a source fails, the error is saved in `parser_errors`; no fallback news are generated.
+
+## Search
+
+Search real articles from the database:
+
+```bash
+curl "http://127.0.0.1:8000/articles/search?q=киберспорт&period=today&limit=10"
+```
+
+Search supports `q`, `period`, `topic`, `source_id`, `limit`, and `offset`. Empty `q` returns a normal filtered feed from the database. Empty results stay empty.
+
+## Parser Logs
+
+```bash
+curl "http://127.0.0.1:8000/parser/runs?limit=10"
+curl "http://127.0.0.1:8000/parser/errors?limit=50"
+curl "http://127.0.0.1:8000/parser/errors?parser_run_id=1"
+```
 
 ## Main API
 
-- `POST /auth/telegram/start`
-- `POST /auth/telegram/confirm`
 - `GET /sources`
 - `POST /sources`
 - `PATCH /sources/{id}`
 - `POST /parser/run`
+- `GET /parser/runs`
+- `GET /parser/errors`
 - `GET /articles`
+- `GET /articles/search`
 - `GET /articles/{id}`
 - `GET /debug/articles/{id}/media`
 - `POST /articles/{id}/media/select`
 
-## Tests
-
-```bash
-py -m pytest app/tests
-```
-
-## Optional AI filtering
+## Optional AI Filtering
 
 Default filtering is local and rule based. To connect a neural provider, set:
 
@@ -98,4 +118,10 @@ AI_FILTER_PROVIDER=openai_compatible
 AI_FILTER_BASE_URL=https://api.openai.com/v1
 AI_FILTER_API_KEY=
 AI_FILTER_MODEL=gpt-4o-mini
+```
+
+## Tests
+
+```bash
+py -m pytest app/tests
 ```

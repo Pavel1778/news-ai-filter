@@ -15,8 +15,8 @@ class NewsSummarizer:
         return self.summarize(joined, max_sentences=max_sentences, mode=mode)
 
     def summarize(self, text: str, max_sentences: int | None = None, mode: str = "medium") -> str:
-        sentence_limits = {"short": 2, "medium": 4, "detailed": 5}
-        char_limits = {"short": 260, "medium": 520, "detailed": 760}
+        sentence_limits = {"short": 2, "medium": 4, "detailed": 6}
+        char_limits = {"short": 320, "medium": 760, "detailed": 1100}
         max_sentences = max_sentences or sentence_limits.get(mode, 2)
         char_limit = char_limits.get(mode, 420)
         if self.use_llm and self.llm_client.is_available():
@@ -25,7 +25,7 @@ class NewsSummarizer:
                 return llm_summary[:char_limit]
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         if len(lines) > 1:
-            text = " ".join(lines[1:])
+            text = " ".join(lines)
         sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
         if not sentences:
             return text[:char_limit]

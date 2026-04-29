@@ -13,7 +13,7 @@ class LLMClient:
         provider = self.settings.ai_filter_provider.lower()
         if provider == "ollama":
             return True
-        if provider == "openai":
+        if provider in {"openai", "openai_compatible"}:
             return bool(self.settings.ai_filter_api_key)
         return False
 
@@ -27,7 +27,7 @@ class LLMClient:
                 )
                 response.raise_for_status()
                 return response.json().get("response", "").strip()
-        if provider == "openai":
+        if provider in {"openai", "openai_compatible"}:
             if not self.settings.ai_filter_api_key:
                 raise RuntimeError("OpenAI-compatible API key is not configured")
             with httpx.Client(timeout=self.settings.ai_filter_timeout_seconds) as client:

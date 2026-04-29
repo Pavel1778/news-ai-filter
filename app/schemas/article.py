@@ -17,6 +17,8 @@ class ArticleRead(BaseModel):
     raw_text: str
     clean_text: str
     summary: str
+    image_url: str | None = None
+    fallback_image_url: str | None = None
     language: str
     topic: str
     published_at: datetime
@@ -39,6 +41,7 @@ class ArticleRead(BaseModel):
     cluster_sources: list[str] = Field(default_factory=list)
     related_urls: list[str] = Field(default_factory=list)
     ai_filter_reason: str | None = None
+    matched_reason: str | None = None
     selected_media: MediaAssetRead | None = None
     source: SourceRead | None = None
 

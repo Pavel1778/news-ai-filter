@@ -154,7 +154,7 @@ FEED_PRESETS: dict[str, dict[str, Any]] = {
     "games": {
         "label": "Игры",
         "topics": ["games"],
-        "instruction": "игры, gaming, Xbox, PlayStation, Nintendo, Steam, игровая индустрия, консоли, студии, геймдев, без рекламных подборок",
+        "instruction": "игры, киберспорт, esports, gaming, Xbox, PlayStation, Nintendo, Steam, игровая индустрия, консоли, студии, геймдев, без рекламных подборок",
         "source_usernames": [
             "dtfbest",
             "igromania",
@@ -206,10 +206,10 @@ def infer_preset_from_instruction(instruction: str | None) -> str | None:
         "science": ("наук", "исслед", "космос", "медицин", "science", "space", "nasa"),
         "food": ("еда", "еды", "еду", "питание", "ресторан", "кухня", "кулинар", "food", "recipe", "restaurant"),
         "culture": ("кино", "фильм", "сериал", "музык", "культур", "театр", "искусств", "culture", "movie", "music"),
-        "sports": ("спорт", "футбол", "хоккей", "матч", "теннис", "sports", "football"),
+        "games": ("киберспорт", "киберспортив", "esports", "e-sports", "игры", "игра", "gaming", "playstation", "xbox", "steam", "гейм", "nintendo", "mario", "sony"),
+        "sports": ("спорт", "спортив", "футбол", "хоккей", "матч", "теннис", "sports", "football"),
         "startups": ("стартап", "startup", "venture", "funding", "founder"),
         "technology": ("технолог", "гаджет", "софт", "кибер", "apple", "google", "iphone", "android", "айти", "it", "программ", "разработ"),
-        "games": ("игр", "gaming", "playstation", "xbox", "steam", "гейм", "nintendo", "mario", "sony"),
     }
     words = set(text.split())
     for key, terms in aliases.items():
@@ -219,6 +219,8 @@ def infer_preset_from_instruction(instruction: str | None) -> str | None:
 
 
 def _alias_matches(alias: str, text: str, words: set[str]) -> bool:
+    if alias == "спорт":
+        return alias in words
     if len(alias) <= 4 and any("а" <= char <= "я" or char == "ё" for char in alias):
         forms = {alias}
         if alias in {"еда", "еды", "еду", "еде", "едой"}:
