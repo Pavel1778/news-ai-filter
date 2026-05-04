@@ -40,14 +40,26 @@ class ArticleTranslator:
         if not self.settings.translation_enabled or source_language == "ru":
             return TranslatedArticleText(title, summary, clean_text, False)
 
-        translated_title = self.translate_text(title, source_language, max_chars=260)
-        translated_summary = self.translate_text(summary, source_language, max_chars=900)
-        translated_body = self.translate_text(_lead_text(clean_text), source_language, max_chars=1800)
+        body = _lead_text(clean_text)
+        parts = {
+            "title": title[:260],
+            "summary": summary[:900],
+            "body": body[:1800],
+        }
+        translated_parts = self._translate_parts(parts, source_language)
+        if translated_parts is None or all(translated_parts[key] == value for key, value in parts.items()):
+            translated_title = self.translate_text(title, source_language, max_chars=260)
+            translated_summary = self.translate_text(summary, source_language, max_chars=900)
+            translated_body = self.translate_text(body, source_language, max_chars=1800)
+        else:
+            translated_title = translated_parts["title"]
+            translated_summary = translated_parts["summary"]
+            translated_body = translated_parts["body"]
         changed = any(
             [
                 translated_title != title,
                 translated_summary != summary,
-                translated_body != _lead_text(clean_text),
+                translated_body != body,
             ]
         )
         return TranslatedArticleText(
@@ -56,6 +68,25 @@ class ArticleTranslator:
             clean_text=_join_translated_text(translated_title or title, translated_body or translated_summary or summary),
             translated=changed,
         )
+
+    def _translate_parts(self, parts: dict[str, str], source_language: str) -> dict[str, str] | None:
+        markers = {key: f"ZXQPART{index}ZXQ" for index, key in enumerate(parts)}
+        payload = "\n".join(f"{markers[key]}\n{value}" for key, value in parts.items() if value.strip())
+        if not payload:
+            return {key: "" for key in parts}
+        translated = self.translate_text(payload, source_language, max_chars=3200)
+        if not translated:
+            return None
+        positions = [(key, translated.find(marker)) for key, marker in markers.items()]
+        if any(position < 0 for _, position in positions):
+            return None
+        positions.sort(key=lambda item: item[1])
+        result: dict[str, str] = {}
+        for index, (key, position) in enumerate(positions):
+            start = position + len(markers[key])
+            end = positions[index + 1][1] if index + 1 < len(positions) else len(translated)
+            result[key] = translated[start:end].strip(" \n\r\t:;-")
+        return {key: result.get(key, "") for key in parts}
 
     def translate_text(self, text: str, source_language: str, max_chars: int = 900) -> str:
         text = (text or "").strip()

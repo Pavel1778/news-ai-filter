@@ -23,9 +23,11 @@ from app.utils.text_utils import stable_text_hash
 try:  # Telethon is optional unless Telegram sources are enabled.
     from telethon import TelegramClient
     from telethon.errors import FloodWaitError, RPCError, SessionPasswordNeededError
+    from telethon.sessions import StringSession
 except Exception:  # pragma: no cover - exercised when dependency is absent.
     TelegramClient = None
     FloodWaitError = RPCError = SessionPasswordNeededError = None
+    StringSession = None
 
 
 logger = get_logger(__name__)
@@ -38,6 +40,15 @@ def _as_utc(value: datetime | None) -> datetime | None:
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
     return value.astimezone(UTC)
+
+
+def _mask_phone(value: str | None) -> str | None:
+    digits = "".join(char for char in str(value or "") if char.isdigit())
+    if not digits:
+        return None
+    if len(digits) <= 4:
+        return "***"
+    return f"{digits[:2]}***{digits[-2:]}"
 
 
 @dataclass(slots=True)
@@ -58,20 +69,61 @@ class TelegramClientService:
         return bool(TelegramClient and self.settings.telegram_ready)
 
     def _session_path(self) -> str:
+        session_name = Path(self.settings.telegram_session_name)
+        if session_name.is_absolute() or session_name.parent != Path("."):
+            session_name.parent.mkdir(parents=True, exist_ok=True)
+            return str(session_name)
         session_dir = Path("sessions")
         session_dir.mkdir(parents=True, exist_ok=True)
-        return str(session_dir / self.settings.telegram_session_name)
+        return str(session_dir / session_name)
 
     def _get_client(self) -> Any:
         if not self.is_configured():
             raise RuntimeError("Telethon or Telegram credentials are not configured")
         if self._client is None:
+            session = (
+                StringSession(self.settings.telegram_session_string)
+                if self.settings.telegram_session_string and StringSession
+                else self._session_path()
+            )
             self._client = TelegramClient(
-                self._session_path(),
+                session,
                 self.settings.telegram_api_id,
                 self.settings.telegram_api_hash,
             )
         return self._client
+
+    def session_exists(self) -> bool:
+        if self.settings.telegram_session_string:
+            return True
+        session_path = Path(self._session_path())
+        return session_path.exists() or session_path.with_suffix(".session").exists()
+
+    async def status(self) -> dict[str, Any]:
+        configured = self.is_configured()
+        result: dict[str, Any] = {
+            "configured": configured,
+            "session_exists": self.session_exists(),
+            "authorized": False,
+            "active_account": None,
+            "last_telegram_error": None,
+        }
+        if not configured:
+            result["last_telegram_error"] = "Telegram credentials are not configured"
+            return result
+        client = self._get_client()
+        try:
+            await client.connect()
+            result["authorized"] = bool(await client.is_user_authorized())
+            if result["authorized"]:
+                me = await client.get_me()
+                phone = str(getattr(me, "phone", "") or "")
+                result["active_account"] = _mask_phone(phone)
+        except Exception as exc:
+            result["last_telegram_error"] = exc.__class__.__name__
+        finally:
+            await self.disconnect()
+        return result
 
     async def start_auth(self) -> TelegramAuthState:
         global _LAST_PHONE_CODE_HASH

@@ -13,6 +13,18 @@ Open `http://127.0.0.1:8000`.
 
 The local `.env` uses SQLite by default. PostgreSQL is supported through `DATABASE_URL`.
 
+## Production Deploy
+
+Server deployment is documented in [README_DEPLOY.md](README_DEPLOY.md).
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml logs -f backend
+docker compose -f docker-compose.prod.yml logs -f worker
+docker compose -f docker-compose.prod.yml logs -f scheduler
+docker compose -f docker-compose.prod.yml logs -f postgres
+```
+
 ## Sources
 
 Add an RSS source:

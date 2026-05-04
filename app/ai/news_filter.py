@@ -63,10 +63,16 @@ class OllamaArticleFilter:
     def filter(self, article: Article, instruction: str) -> FilterDecision:
         prompt = _filter_prompt(article, instruction)
         try:
-            with httpx.Client(timeout=self.settings.ai_filter_timeout_seconds) as client:
+            with httpx.Client(timeout=min(self.settings.ai_filter_timeout_seconds, 20), trust_env=False) as client:
                 response = client.post(
                     f"{self.settings.ai_filter_base_url.rstrip('/')}/api/generate",
-                    json={"model": self.settings.ai_filter_model, "prompt": prompt, "stream": False},
+                    json={
+                        "model": self.settings.ai_filter_model,
+                        "prompt": prompt,
+                        "stream": False,
+                        "keep_alive": "10m",
+                        "options": {"num_predict": 32, "temperature": 0},
+                    },
                 )
                 response.raise_for_status()
                 text = response.json().get("response", "").lower()
@@ -86,7 +92,7 @@ class OpenAICompatibleArticleFilter:
             return RuleBasedArticleFilter().filter(article, instruction)
         prompt = _filter_prompt(article, instruction)
         try:
-            with httpx.Client(timeout=self.settings.ai_filter_timeout_seconds) as client:
+            with httpx.Client(timeout=self.settings.ai_filter_timeout_seconds, trust_env=False) as client:
                 response = client.post(
                     f"{self.settings.ai_filter_base_url.rstrip('/')}/chat/completions",
                     headers={"Authorization": f"Bearer {self.settings.ai_filter_api_key}"},

@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -42,6 +43,15 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="News AI Filter MVP", version="0.1.0", lifespan=lifespan)
 settings = get_settings()
+
+cors_origins = [origin for origin in {settings.frontend_url, settings.backend_url} if origin]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 settings.media_storage_path.mkdir(parents=True, exist_ok=True)
 app.mount("/media", StaticFiles(directory=str(settings.media_storage_path)), name="media")

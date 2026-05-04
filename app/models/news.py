@@ -111,3 +111,29 @@ class MediaAsset(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     article = relationship("Article", back_populates="media_assets")
+
+
+class ArticleEditCache(Base):
+    __tablename__ = "article_edit_cache"
+    __table_args__ = (
+        UniqueConstraint(
+            "article_id",
+            "summary_size",
+            "provider",
+            "model",
+            "prompt_version",
+            name="uq_article_edit_cache_variant",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id"), nullable=False, index=True)
+    summary_size: Mapped[str] = mapped_column(String(32), nullable=False)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    model: Mapped[str] = mapped_column(String(128), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    bullets_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

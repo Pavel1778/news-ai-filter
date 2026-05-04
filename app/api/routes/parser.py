@@ -14,10 +14,12 @@ from app.config import get_settings
 from app.ingestion.loader import IngestionLoader
 from app.ingestion.periods import SUPPORTED_PERIODS, resolve_parse_period
 from app.models.parser import ParserError, ParserRun
+from app.platform.fanout_client import enqueue_fanout_job
 from app.processing.background_worker import BackgroundArticleProcessor
 
 
 router = APIRouter(prefix="/parser", tags=["parser"])
+admin_router = APIRouter(prefix="/admin/parser", tags=["admin-parser"])
 _last_parser_run: float = 0
 
 
@@ -26,12 +28,14 @@ class ParserRunRequest(BaseModel):
     date_from: datetime | None = None
     date_to: datetime | None = None
     source_ids: list[int] | None = None
+    preset: str | None = Field(default=None, max_length=64)
     query: str | None = Field(default=None, max_length=300)
     instruction: str | None = Field(default=None, max_length=500)
     limit: int | None = Field(default=None, ge=1, le=100)
 
 
 @router.post("/run")
+@admin_router.post("/run")
 async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depends(db_session)) -> dict:
     global _last_parser_run
     settings = get_settings()
@@ -64,6 +68,7 @@ async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depe
             period=period,
             source_ids=payload.source_ids,
             query=payload.query or payload.instruction,
+            preset=payload.preset,
             limit=payload.limit,
         )
         process_limit = max(payload.limit or settings.background_process_batch_size, 1)
@@ -80,8 +85,20 @@ async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depe
         parser_run.logs_json = json.dumps(result.get("errors", []), ensure_ascii=False)
         db.add(parser_run)
         db.commit()
+        fanout_job_id = enqueue_fanout_job(
+            "parser.completed",
+            {
+                "parser_run_id": parser_run.id,
+                "period": period.name,
+                "preset": payload.preset,
+                "presets": [payload.preset] if payload.preset else None,
+                "articles_created": parser_run.articles_created,
+                "backend_url": settings.backend_url,
+            },
+        )
         return {
             "parser_run_id": parser_run.id,
+            "fanout_job_id": fanout_job_id,
             "period": period.name,
             "date_from": period.date_from.isoformat(),
             "date_to": period.date_to.isoformat(),

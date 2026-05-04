@@ -7,24 +7,49 @@
   <style>
     :root {
       color-scheme: light;
-      --paper: #fbfaf6;
-      --ink: #181816;
-      --muted: #6c6b65;
+      --paper: #fffdf7;
+      --paper-glass: rgba(255, 253, 247, .88);
+      --ink: #171714;
+      --muted: #747066;
       --line: #22221f;
-      --soft: #f0eee6;
-      --green: #28745b;
+      --soft: #f3efe4;
+      --green: #20735c;
       --red: #b5483b;
-      --blue: #315f92;
-      --card: #fffef9;
+      --blue: #265f9a;
+      --violet: #6f55a5;
+      --mint: #3d8f7c;
+      --card: #fffefa;
+      --gold: #c89424;
+      --coral: #c9624b;
+      --shadow: 0 18px 42px rgba(24, 24, 22, .16);
+      --button-shadow: 0 5px 0 rgba(24, 24, 22, .18);
     }
     * { box-sizing: border-box; }
     html, body { min-height: 100%; }
     body {
       margin: 0;
-      background: #ecebe4;
+      background:
+        linear-gradient(115deg, rgba(38, 95, 154, .13) 0 1px, transparent 1px 34px),
+        linear-gradient(25deg, rgba(201, 148, 36, .14) 0 1px, transparent 1px 42px),
+        linear-gradient(155deg, rgba(111, 85, 165, .13), transparent 28%),
+        linear-gradient(35deg, #e4f0ec 0%, #fbefd8 38%, #e7edf6 68%, #f4e5dc 100%);
+      background-size: auto, auto, 160% 160%, 180% 180%;
+      background-attachment: fixed;
       color: var(--ink);
       font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       letter-spacing: 0;
+      animation: pageWash 24s ease-in-out infinite alternate;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .45;
+      background:
+        repeating-linear-gradient(90deg, transparent 0 72px, rgba(24, 24, 22, .04) 72px 73px),
+        repeating-linear-gradient(0deg, transparent 0 92px, rgba(24, 24, 22, .035) 92px 93px);
     }
     button, input, select, textarea {
       font: inherit;
@@ -37,31 +62,63 @@
       border-radius: 7px;
       min-height: 36px;
       cursor: pointer;
+      box-shadow: var(--button-shadow);
+      transition: transform .14s ease, box-shadow .14s ease, background .14s ease, color .14s ease;
+    }
+    button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 rgba(24, 24, 22, .18);
+      filter: saturate(1.06);
+    }
+    button:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(24, 24, 22, .18);
     }
     button.primary {
-      background: var(--ink);
+      background: linear-gradient(135deg, var(--ink), #363229);
       color: var(--paper);
     }
+    button:disabled {
+      color: var(--muted);
+      cursor: not-allowed;
+      box-shadow: none;
+      opacity: .7;
+    }
     .app {
-      width: min(100%, 520px);
+      width: min(100%, 760px);
       min-height: 100vh;
       margin: 0 auto;
-      background: var(--paper);
+      background:
+        linear-gradient(180deg, rgba(255, 253, 247, .96), rgba(255, 253, 247, .98)),
+        var(--paper);
       border-left: 1.5px solid var(--line);
       border-right: 1.5px solid var(--line);
+      box-shadow: var(--shadow);
       display: grid;
       grid-template-rows: auto 1fr auto;
       position: relative;
+      isolation: isolate;
+    }
+    .app::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .5;
+      background:
+        linear-gradient(90deg, rgba(38, 95, 154, .08), transparent 28%, rgba(201, 98, 75, .07) 72%, transparent),
+        repeating-linear-gradient(180deg, transparent 0 180px, rgba(201, 148, 36, .08) 180px 182px);
     }
     .app.hidden,
     .onboarding.hidden {
       display: none;
     }
     .onboarding {
-      width: min(100%, 520px);
+      width: min(100%, 760px);
       min-height: 100vh;
       margin: 0 auto;
-      background: var(--paper);
+      background: var(--paper-glass);
       border-left: 1.5px solid var(--line);
       border-right: 1.5px solid var(--line);
       display: grid;
@@ -71,6 +128,11 @@
     .onboarding-card {
       display: grid;
       gap: 16px;
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      padding: 18px;
+      box-shadow: var(--shadow);
     }
     .eyebrow {
       margin: 0;
@@ -110,8 +172,11 @@
     }
     header {
       border-bottom: 1.5px solid var(--line);
-      padding: 10px 12px 12px;
-      background: var(--paper);
+      padding: 14px 14px 12px;
+      background:
+        linear-gradient(90deg, rgba(38, 95, 154, .10), rgba(255, 253, 247, .94) 32%, rgba(201, 148, 36, .12)),
+        linear-gradient(180deg, rgba(255, 253, 247, .96), rgba(255, 253, 247, .98)),
+        var(--paper);
       position: sticky;
       top: 0;
       z-index: 4;
@@ -125,9 +190,22 @@
     }
     h1 {
       margin: 0;
-      font-size: 20px;
+      font-size: 24px;
       line-height: 1.1;
-      font-weight: 780;
+      font-weight: 850;
+      position: relative;
+      padding-left: 14px;
+    }
+    h1::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 5px;
+      width: 7px;
+      height: 18px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--blue), var(--gold), var(--coral));
+      animation: brandPulse 4s ease-in-out infinite;
     }
     .status {
       color: var(--muted);
@@ -139,9 +217,75 @@
       grid-template-columns: 1fr 42px;
       gap: 8px;
     }
+    .quick-presets {
+      margin-top: 10px;
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 1px 1px 8px;
+      scrollbar-width: thin;
+      scroll-snap-type: x proximity;
+    }
+    .quick-presets button {
+      flex: 0 0 auto;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(255, 254, 250, .84);
+      scroll-snap-align: start;
+      box-shadow: 0 3px 0 rgba(24, 24, 22, .16);
+      position: relative;
+      overflow: hidden;
+    }
+    .quick-presets button::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 0 36%, rgba(255,255,255,.45) 46%, transparent 58%);
+      transform: translateX(-140%);
+      transition: transform .55s ease;
+    }
+    .quick-presets button:hover::after {
+      transform: translateX(140%);
+    }
+    .quick-presets button.primary {
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      color: #fffdf7;
+      border-color: #173d66;
+    }
+    .feed-strip {
+      margin-top: 9px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-height: 26px;
+    }
+    .preset-pill,
+    .ai-status {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--ink);
+      padding: 4px 9px;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+    .preset-pill.active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .ai-status.on {
+      color: var(--green);
+    }
+    .ai-status {
+      display: none;
+    }
     .preset-line {
       display: grid;
-      grid-template-columns: 1fr 112px;
+      grid-template-columns: 1fr 116px;
       gap: 8px;
       min-width: 0;
     }
@@ -152,6 +296,15 @@
       border-radius: 7px;
       background: var(--card);
       padding: 0 10px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+      transition: border-color .14s ease, box-shadow .14s ease;
+    }
+    .preset-line input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(49, 95, 146, .16);
     }
     .preset-line button,
     .icon-button {
@@ -159,35 +312,67 @@
       padding: 0 10px;
     }
     main {
-      padding: 12px 10px 84px;
+      padding: 16px 14px 90px;
       overflow: hidden;
     }
     .feed {
       display: grid;
-      gap: 14px;
+      gap: 16px;
     }
     .article {
       background: var(--card);
       border: 1.5px solid var(--line);
       border-radius: 8px;
       overflow: hidden;
+      box-shadow: 0 7px 0 rgba(24, 24, 22, .10), 0 16px 30px rgba(24, 24, 22, .08);
+      animation: cardIn .24s ease both;
+      transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+      position: relative;
+      isolation: isolate;
+    }
+    .article::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 5px;
+      z-index: 2;
+      background: linear-gradient(180deg, var(--blue), var(--gold), var(--coral));
+      opacity: .86;
+      transform: scaleY(.42);
+      transform-origin: top;
+      transition: transform .2s ease;
+    }
+    .article:hover {
+      transform: translateY(-3px);
+      border-color: #11100e;
+      box-shadow: 0 10px 0 rgba(24, 24, 22, .12), 0 24px 42px rgba(24, 24, 22, .13);
+    }
+    .article:hover::before {
+      transform: scaleY(1);
     }
     .article-image {
       aspect-ratio: 16 / 9;
       border-bottom: 1.5px solid var(--line);
       background: var(--soft);
+      overflow: hidden;
     }
     .article-image img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
+      transition: transform .45s ease, filter .45s ease;
+    }
+    .article:hover .article-image img {
+      transform: scale(1.045);
+      filter: saturate(1.08) contrast(1.03);
     }
     .article-image.placeholder {
       display: grid;
       place-items: center;
       background:
-        linear-gradient(135deg, rgba(49, 95, 146, .16), rgba(40, 116, 91, .12)),
+        repeating-linear-gradient(135deg, rgba(38, 95, 154, .15) 0 8px, transparent 8px 20px),
+        linear-gradient(135deg, rgba(201, 148, 36, .25), rgba(61, 143, 124, .17), rgba(111, 85, 165, .13)),
         var(--soft);
     }
     .article-image.placeholder span {
@@ -200,13 +385,14 @@
       text-transform: uppercase;
     }
     .article-body {
-      padding: 12px;
+      padding: 15px;
     }
     .article h2 {
       margin: 0 0 10px;
-      font-size: 19px;
+      font-size: 21px;
       line-height: 1.24;
-      font-weight: 760;
+      font-weight: 820;
+      text-wrap: balance;
     }
     .theses {
       margin: 0 0 12px;
@@ -219,8 +405,8 @@
     .description {
       margin: 0 0 10px;
       color: #2f2f2b;
-      font-size: 14px;
-      line-height: 1.42;
+      font-size: 15px;
+      line-height: 1.48;
     }
     .chips, .actions {
       display: flex;
@@ -267,15 +453,21 @@
     .meta,
     .ai-note,
     .reason {
-      display: none !important;
+      display: none;
     }
     .actions {
       margin-top: 12px;
       justify-content: space-between;
+      border-top: 1px solid rgba(37, 35, 31, .14);
+      padding-top: 11px;
+      gap: 10px;
     }
     .actions a {
       color: var(--ink);
       font-size: 13px;
+      font-weight: 760;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
     }
     .small-actions {
       display: flex;
@@ -287,6 +479,8 @@
       min-height: 32px;
       padding: 0 9px;
       font-size: 13px;
+      box-shadow: 0 3px 0 rgba(24, 24, 22, .16);
+      background: rgba(255, 253, 247, .72);
     }
     .empty {
       border: 1.5px dashed var(--line);
@@ -301,7 +495,7 @@
       left: 50%;
       bottom: 0;
       transform: translateX(-50%);
-      width: min(100%, 520px);
+      width: min(100%, 760px);
       display: grid;
       grid-template-columns: 1fr 1fr;
       border: 1.5px solid var(--line);
@@ -319,7 +513,7 @@
     }
     footer button:last-child { border-right: 0; }
     footer button.active {
-      background: var(--ink);
+      background: linear-gradient(135deg, var(--ink), #41392e);
       color: var(--paper);
     }
     .panel {
@@ -327,7 +521,7 @@
       inset: 0;
       display: none;
       z-index: 10;
-      background: rgba(24, 24, 22, .18);
+      background: rgba(24, 24, 22, .16);
     }
     .panel.open { display: block; }
     .panel-card {
@@ -339,6 +533,8 @@
       padding: 12px;
       max-height: calc(100vh - 40px);
       overflow: auto;
+      box-shadow: var(--shadow);
+      animation: panelIn .18s ease both;
     }
     .panel-head {
       display: flex;
@@ -391,6 +587,49 @@
       padding: 8px 10px;
       min-height: 44px;
     }
+    .ai-control,
+    .ai-control-grid,
+    #ai-edit,
+    #ai-mode-label {
+      display: none;
+    }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(12px) scale(.985); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pageWash {
+      from { background-position: 0 0, 0 0, 0% 0%, 0% 50%; }
+      to { background-position: 0 0, 0 0, 100% 80%, 100% 50%; }
+    }
+    @keyframes brandPulse {
+      0%, 100% { transform: scaleY(.86); }
+      50% { transform: scaleY(1.1); }
+    }
+    @media (min-width: 700px) and (max-width: 979px) {
+      .article.has-image {
+        display: grid;
+        grid-template-columns: minmax(240px, 42%) 1fr;
+      }
+      .article.has-image .article-image {
+        height: 100%;
+        aspect-ratio: auto;
+        border-bottom: 0;
+        border-right: 1.5px solid var(--line);
+      }
+      .article.has-image .article-body {
+        min-width: 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+      }
+    }
     .debug {
       margin-top: 12px;
       display: grid;
@@ -405,8 +644,93 @@
       background: var(--card);
     }
     @media (min-width: 980px) {
+      .app,
+      .onboarding,
+      footer {
+        width: min(100% - 44px, 1180px);
+      }
       .app {
         margin: 0 auto;
+      }
+      header {
+        padding: 18px 20px 14px;
+      }
+      .top {
+        margin-bottom: 12px;
+      }
+      h1 {
+        font-size: 30px;
+      }
+      h1::before {
+        top: 6px;
+        height: 23px;
+      }
+      .controls {
+        grid-template-columns: minmax(0, 1fr) 48px;
+      }
+      .preset-line {
+        grid-template-columns: minmax(0, 1fr) 132px;
+      }
+      main {
+        padding: 22px 20px 96px;
+      }
+      .feed {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        align-items: start;
+        gap: 18px;
+      }
+      .article {
+        grid-column: span 4;
+        min-height: 100%;
+      }
+      .article.has-image {
+        display: block;
+      }
+      .article.has-image .article-image {
+        border-right: 0;
+        border-bottom: 1.5px solid var(--line);
+      }
+      .article:nth-child(1) {
+        grid-column: span 8;
+      }
+      .article:nth-child(1) .article-image {
+        aspect-ratio: 21 / 9;
+      }
+      .article:nth-child(1) h2 {
+        font-size: 28px;
+        line-height: 1.14;
+      }
+      .article:nth-child(2),
+      .article:nth-child(7n) {
+        grid-column: span 4;
+      }
+      .article:nth-child(5n + 3) {
+        grid-column: span 6;
+      }
+      .article:nth-child(5n + 3).has-image .article-image {
+        aspect-ratio: 16 / 7;
+      }
+      .article:nth-child(5n + 4) {
+        grid-column: span 6;
+      }
+      .article-body {
+        padding: 16px 17px;
+      }
+      .article h2 {
+        font-size: 20px;
+      }
+      .description {
+        font-size: 14px;
+      }
+      .theses {
+        font-size: 13px;
+      }
+      footer {
+        grid-template-columns: 1fr 1fr;
+        max-width: 420px;
+        border-radius: 10px 10px 0 0;
+        overflow: hidden;
+        box-shadow: 0 -12px 30px rgba(24, 24, 22, .12);
       }
       .panel {
         display: block;
@@ -457,6 +781,11 @@
         </div>
         <button id="settings" class="icon-button" title="Настройки">⚙</button>
       </div>
+      <div class="quick-presets" id="quick-presets"></div>
+      <div class="feed-strip">
+        <span class="preset-pill" id="active-preset">Все новости</span>
+        <span class="ai-status" id="ai-status">AI редактор: выкл</span>
+      </div>
     </header>
     <main>
       <section class="feed" id="feed"></section>
@@ -500,7 +829,7 @@
               <option value="today">Сегодня</option>
               <option value="yesterday">Вчера</option>
               <option value="day_before_yesterday">Позавчера</option>
-              <option value="last_24h">24h</option>
+              <option value="last_24h" selected>24h</option>
               <option value="last_7d">7d</option>
               <option value="all">All</option>
             </select>
@@ -509,8 +838,8 @@
         <div class="grid two">
           <label><span>Объем</span>
             <select id="summary-size">
-              <option value="short">Коротко</option>
-              <option value="medium" selected>Средне</option>
+              <option value="short" selected>Коротко</option>
+              <option value="medium">Средне</option>
               <option value="detailed">Подробно</option>
             </select>
           </label>
@@ -518,8 +847,16 @@
             <button id="clickbait" class="primary">Удалять</button>
           </label>
         </div>
-        <label><span>Фильтр ИИ</span>
-          <textarea id="instruction-panel" placeholder="Например: оставь только важное про ИИ, экономику и политику; убери спорт"></textarea>
+        <div class="grid two ai-control-grid">
+          <label class="ai-control"><span>AI редактор</span>
+            <button id="ai-edit">Выключен</button>
+          </label>
+          <label class="ai-control" id="ai-mode-label"><span>Режим</span>
+            <button disabled>Ollama</button>
+          </label>
+        </div>
+        <label><span>Фильтр ленты</span>
+          <textarea id="instruction-panel" placeholder="Например: оставить важное про технологии и экономику, убрать спорт"></textarea>
         </label>
         <div class="grid two">
           <button id="important">Только важное</button>
@@ -554,6 +891,10 @@
     const tabFeedEl = document.querySelector("#tab-feed");
     const tabFavEl = document.querySelector("#tab-fav");
     const presetButtonsEl = document.querySelector("#preset-buttons");
+    const quickPresetsEl = document.querySelector("#quick-presets");
+    const activePresetEl = document.querySelector("#active-preset");
+    const aiStatusEl = document.querySelector("#ai-status");
+    const aiEditEl = document.querySelector("#ai-edit");
     let articles = [];
     let favorites = JSON.parse(localStorage.getItem("pixelnews:favorites") || "[]");
     let hiddenLocal = new Set();
@@ -561,9 +902,22 @@
     let presets = [];
     let selectedPreset = localStorage.getItem("pixelnews:preset") || "";
     let activeSearch = localStorage.getItem("pixelnews:search") || "";
+    let feedMode = localStorage.getItem("pixelnews:feedMode") || "important";
+    if (localStorage.getItem("pixelnews:quickModesMigrated") !== "true") {
+      selectedPreset = "";
+      localStorage.removeItem("pixelnews:preset");
+      localStorage.setItem("pixelnews:quickModesMigrated", "true");
+    }
+    if (selectedPreset && activeSearch) {
+      activeSearch = "";
+      localStorage.removeItem("pixelnews:search");
+    }
     let onboardingSelection = new Set();
-    let onlyImportant = false;
+    let onlyImportant = true;
     let removeClickbait = true;
+    let aiEditEnabled = false;
+    let aiBackendStatus = null;
+    let autoRefreshInFlight = false;
     let activeTab = "feed";
 
     const fmtTime = (value) => new Intl.DateTimeFormat("ru-RU", {
@@ -581,9 +935,37 @@
     };
 
     function syncInstruction(source) {
-      if (source === "top") instructionPanelEl.value = instructionEl.value;
-      if (source === "panel") instructionEl.value = instructionPanelEl.value;
-      localStorage.setItem("pixelnews:instruction", instructionEl.value);
+      if (source === "panel") {
+        localStorage.setItem("pixelnews:instruction", instructionPanelEl.value);
+      }
+    }
+
+    function renderActiveState() {
+      const preset = presets.find((item) => item.key === selectedPreset);
+      const mode = feedModes.find((item) => item.key === feedMode);
+      activePresetEl.textContent = preset ? `Пресет: ${preset.label}` : `Лента: ${mode?.label || "Важное"}`;
+      activePresetEl.classList.toggle("active", Boolean(preset || mode));
+      const aiReady = aiBackendStatus?.ready;
+      const aiReason = aiBackendStatus?.reason;
+      const aiLabel = aiReady
+        ? `AI редактор: ${aiBackendStatus.provider || "on"}`
+        : aiEditEnabled
+          ? `AI редактор: ${aiReason === "model_missing" ? "нет модели" : aiReason === "ollama_unavailable" ? "Ollama недоступна" : "выкл в .env"}`
+          : "AI редактор: выкл";
+      aiStatusEl.textContent = aiLabel;
+      aiStatusEl.classList.toggle("on", Boolean(aiReady && aiEditEnabled));
+      aiEditEl.textContent = aiEditEnabled ? "Включен" : "Выключен";
+      aiEditEl.classList.toggle("primary", aiEditEnabled);
+    }
+
+    async function loadAiStatus() {
+      try {
+        const response = await fetch("/ai/status");
+        if (response.ok) aiBackendStatus = await response.json();
+      } catch (error) {
+        aiBackendStatus = { ready: false, reason: "ollama_unavailable" };
+      }
+      renderActiveState();
     }
 
     async function loadPresets() {
@@ -601,6 +983,8 @@
           ${escapeHtml(preset.label)}
         </button>
       `).join("");
+      renderQuickPresets();
+      renderActiveState();
       document.querySelectorAll("[data-preset-key]").forEach((button) => {
         button.addEventListener("click", async () => {
           await applyPreset(button.dataset.presetKey);
@@ -633,15 +1017,43 @@
       const preset = presets.find((item) => item.key === key);
       if (!preset) return;
       selectedPreset = key;
+      feedMode = "all";
       activeSearch = "";
+      instructionEl.value = "";
+      instructionPanelEl.value = "";
       localStorage.removeItem("pixelnews:search");
+      localStorage.removeItem("pixelnews:instruction");
       localStorage.setItem("pixelnews:preset", selectedPreset);
-      instructionEl.value = preset.instruction || "";
+      localStorage.setItem("pixelnews:feedMode", feedMode);
       topicEl.value = "";
+      periodEl.value = "last_24h";
       onlyImportant = Boolean(preset.only_important);
       importantEl.classList.toggle("primary", onlyImportant);
-      syncInstruction("top");
       await savePreferences([key, ...(preset.topics || [])]);
+      renderPresetButtons();
+      if (shouldLoad) await loadFeed();
+    }
+
+    const feedModes = [
+      { key: "important", label: "Важное" },
+      { key: "interesting", label: "Интересное" },
+      { key: "top", label: "Самое главное" }
+    ];
+
+    async function applyFeedMode(key, shouldLoad = true) {
+      feedMode = key;
+      selectedPreset = "";
+      topicEl.value = "";
+      activeSearch = "";
+      instructionEl.value = "";
+      instructionPanelEl.value = "";
+      localStorage.setItem("pixelnews:feedMode", feedMode);
+      localStorage.removeItem("pixelnews:preset");
+      localStorage.removeItem("pixelnews:search");
+      localStorage.removeItem("pixelnews:instruction");
+      onlyImportant = key === "important";
+      importantEl.classList.toggle("primary", onlyImportant);
+      if (periodEl.value === "all") periodEl.value = "last_24h";
       renderPresetButtons();
       if (shouldLoad) await loadFeed();
     }
@@ -696,6 +1108,19 @@
       });
     }
 
+    function renderQuickPresets() {
+      quickPresetsEl.innerHTML = feedModes.map((mode) => `
+        <button class="${mode.key === feedMode && !selectedPreset ? "primary" : ""}" data-feed-mode="${mode.key}">
+          ${escapeHtml(mode.label)}
+        </button>
+      `).join("");
+      document.querySelectorAll("[data-feed-mode]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          await applyFeedMode(button.dataset.feedMode, true);
+        });
+      });
+    }
+
     function articleTemplate(article) {
       const fact = article.fact_check || {};
       const media = article.selected_media;
@@ -704,20 +1129,23 @@
       const image = imageUrl
         ? `<div class="article-image"><img src="${escapeHtml(imageUrl)}" data-fallback="${escapeHtml(fallbackImageUrl || "")}" alt=""></div>`
         : `<div class="article-image placeholder"><span>${escapeHtml(article.topic || "news")}</span></div>`;
-      const theses = (article.bullet_points || [article.summary]).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+      const points = cleanBulletPoints(article.bullet_points || [article.summary], [article.title, article.summary]);
+      const theses = points.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+      const thesesBlock = theses ? `<ul class="theses">${theses}</ul>` : "";
       const description = escapeHtml(article.summary || (article.bullet_points || [])[0] || "");
       const favText = favorites.includes(article.id) ? "Сохранено" : "Сохранить";
       const aiNote = "";
       const reason = "";
       return `
-        <article class="article">
+        <article class="article ${imageUrl ? "has-image" : ""}">
           ${image}
           <div class="article-body">
             <h2>${escapeHtml(article.title)}</h2>
             <p class="description">${description}</p>
-            <ul class="theses">${theses}</ul>
+            ${thesesBlock}
             <div class="chips">
               <span class="chip blue">${escapeHtml(article.topic)}</span>
+              ${article.ai_editor ? `<span class="chip green">AI ${article.ai_editor.cached ? "кэш" : "редакция"}</span>` : ""}
               <span class="chip">важность ${Math.round(article.importance_score || 0)}</span>
               <span class="chip green">${factLabel(fact)} ${Math.round((fact.confidence || 0) * 100)}%</span>
               <span class="chip">${article.cluster_size || 1} в кластере</span>
@@ -734,16 +1162,42 @@
             <div class="actions">
               ${article.source_url ? `<a data-open="${article.id}" href="${article.source_url}" target="_blank" rel="noreferrer">Оригинал</a>` : "<span></span>"}
               <div class="small-actions">
-                <button data-debug="${article.id}">Проверка</button>
                 <button data-id="${article.id}" data-action="save">${favText}</button>
                 <button data-id="${article.id}" data-action="hide">Скрыть</button>
-                <button data-id="${article.id}" data-action="less_like">Меньше такого</button>
-                <button data-id="${article.id}" data-action="more_like">Больше такого</button>
+                <button data-id="${article.id}" data-action="less_like">Меньше</button>
+                <button data-id="${article.id}" data-action="more_like">Больше</button>
               </div>
             </div>
           </div>
         </article>
       `;
+    }
+
+    function cleanBulletPoints(points, excludes = []) {
+      const result = [];
+      const brokenLead = /^(?:[мгл]\s+|[mgl]\s+|(?:куб|кв|см|мм|км|млн|млрд|тыс|cub|sq|mln|bn|thousand)\b)/i;
+      const excludeSet = new Set(excludes.map(normalizeTextKey).filter(Boolean));
+      for (const point of points || []) {
+        const cleaned = String(point || "").trim();
+        if (!cleaned || cleaned.length < 18) continue;
+        if (excludeSet.has(normalizeTextKey(cleaned))) continue;
+        if (brokenLead.test(cleaned)) {
+          if (result.length) {
+            result[result.length - 1] = `${result[result.length - 1]} ${cleaned}`.trim();
+          }
+          continue;
+        }
+        result.push(cleaned);
+      }
+      return result.slice(0, 4);
+    }
+
+    function normalizeTextKey(value) {
+      return String(value || "")
+        .toLowerCase()
+        .replace(/https?:\/\/\S+|\S+\.\S+/g, "")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim();
     }
 
     async function loadProfile() {
@@ -759,6 +1213,7 @@
         const presetInterest = profile.interests.find((interest) => presets.some((preset) => preset.key === interest));
         if (presetInterest) selectedPreset = presetInterest;
       }
+      if (selectedPreset && periodEl.value === "all") periodEl.value = "last_24h";
       onlyImportant = Boolean(profile.only_important);
       importantEl.classList.toggle("primary", onlyImportant);
       renderPresetButtons();
@@ -780,26 +1235,49 @@
       if (response.ok) profile = await response.json();
     }
 
-    async function loadFeed() {
-      syncInstruction("top");
+    async function loadFeed(allowAutoRefresh = true) {
       statusEl.textContent = "Загрузка";
+      const effectivePeriod = selectedPreset && !activeSearch && periodEl.value === "all" ? "last_24h" : periodEl.value;
+      const effectiveFeedMode = activeSearch && isDateFeedSearch(activeSearch) ? "all" : feedMode;
+      const requestLimit = activeSearch && !isDateFeedSearch(activeSearch) ? "30" : selectedPreset ? "20" : "50";
       const params = new URLSearchParams({
-        period: periodEl.value,
-        only_important: onlyImportant ? "true" : "false",
+        period: effectivePeriod,
+        feed_mode: effectiveFeedMode,
+        only_important: onlyImportant && effectiveFeedMode === "all" ? "true" : "false",
         summary_size: summarySizeEl.value,
+        ai_edit: aiEditEnabled ? "true" : "false",
         remove_clickbait: removeClickbait ? "true" : "false",
-        limit: "50"
+        limit: requestLimit
       });
-      if (selectedPreset && !activeSearch) params.set("preset", selectedPreset);
+      if (selectedPreset) params.set("preset", selectedPreset);
       if (topicEl.value) params.set("topic", topicEl.value);
-      if (!activeSearch && instructionEl.value.trim()) params.set("instruction", instructionEl.value.trim());
+      if (!activeSearch && !selectedPreset && instructionPanelEl.value.trim()) params.set("instruction", instructionPanelEl.value.trim());
       if (activeSearch) params.set("q", activeSearch);
       const endpoint = activeSearch ? "/articles/search" : "/articles";
-      const response = await fetch(`${endpoint}?${params}`);
-      const payload = await response.json();
+      let response = await fetch(`${endpoint}?${params}`);
+      let payload = await response.json();
+      if (allowAutoRefresh && shouldAutoRefresh(payload)) {
+        await runParser(false);
+        response = await fetch(`${endpoint}?${params}`);
+        payload = await response.json();
+      }
       articles = (payload.items || []).filter((item) => !hiddenLocal.has(item.id));
       statusEl.textContent = `${articles.length}/${payload.total || 0}`;
+      renderActiveState();
       render();
+    }
+
+    function shouldAutoRefresh(payload) {
+      if (autoRefreshInFlight) return false;
+      if ((payload.items || []).length > 0) return false;
+      if (periodEl.value === "all" && !selectedPreset) return false;
+      if (!selectedPreset && !activeSearch) return false;
+      const key = `pixelnews:autoRefresh:${selectedPreset || "search"}:${activeSearch || ""}:${periodEl.value}`;
+      const last = Number(localStorage.getItem(key) || "0");
+      if (Date.now() - last < 60000) return false;
+      localStorage.setItem(key, String(Date.now()));
+      autoRefreshInFlight = true;
+      return true;
     }
 
     async function loadDebug(articleId) {
@@ -834,7 +1312,9 @@
           body: JSON.stringify({
             limit: activeSearch ? 15 : 25,
             period: periodEl.value === "all" ? "last_24h" : periodEl.value,
-            query: activeSearch || instructionEl.value.trim() || null
+            preset: selectedPreset || null,
+            query: activeSearch || null,
+            instruction: instructionPanelEl.value.trim() || null
           })
         });
         const payload = await response.json();
@@ -842,28 +1322,34 @@
         if (reload) await loadFeed();
       } finally {
         runEl.disabled = false;
+        autoRefreshInFlight = false;
       }
     }
 
+    function isDateFeedSearch(value) {
+      const normalized = String(value || "").toLowerCase().trim();
+      if (!normalized) return false;
+      const words = normalized.split(/\s+/).filter(Boolean);
+      const months = new Set(["января", "январь", "февраля", "февраль", "марта", "март", "апреля", "апрель", "мая", "май", "июня", "июнь", "июля", "июль", "августа", "август", "сентября", "сентябрь", "октября", "октябрь", "ноября", "ноябрь", "декабря", "декабрь"]);
+      if (words.some((word) => months.has(word)) && words.some((word) => /^\d{1,4}$/.test(word))) return true;
+      const dateWords = new Set(["день", "дня", "дни", "дней", "сутки", "суток", "вчера", "сегодня", "today", "yesterday", "day", "days"]);
+      const broadWords = new Set(["новости", "новость", "за", "последние", "news", "latest", "for"]);
+      return words.some((word) => dateWords.has(word)) && words.every((word) => dateWords.has(word) || broadWords.has(word) || /^\d+$/.test(word));
+    }
+
     async function runSearch() {
-      syncInstruction("top");
       activeSearch = instructionEl.value.trim();
-      const selectedPresetConfig = presets.find((item) => item.key === selectedPreset);
-      const selectedPresetInstruction = (selectedPresetConfig?.instruction || "").trim();
-      if (selectedPreset && activeSearch && activeSearch === selectedPresetInstruction) {
-        activeSearch = "";
-        localStorage.removeItem("pixelnews:search");
-        await loadFeed();
-        return;
-      }
-      localStorage.setItem("pixelnews:search", activeSearch);
       if (activeSearch) {
+        localStorage.setItem("pixelnews:search", activeSearch);
         selectedPreset = "";
-        topicEl.value = "";
-        if (periodEl.value === "all") periodEl.value = "last_7d";
         localStorage.removeItem("pixelnews:preset");
+        if (periodEl.value === "all") periodEl.value = "last_7d";
         renderPresetButtons();
+        await loadFeed();
+        if (articles.length > 0) return;
         await runParser(false);
+      } else {
+        localStorage.removeItem("pixelnews:search");
       }
       await loadFeed();
     }
@@ -909,8 +1395,11 @@
         .replaceAll('"', "&quot;");
     }
 
-    instructionEl.value = localStorage.getItem("pixelnews:instruction") || "";
-    instructionPanelEl.value = instructionEl.value;
+    instructionEl.value = activeSearch;
+    instructionPanelEl.value = localStorage.getItem("pixelnews:instruction") || "";
+    localStorage.removeItem("pixelnews:aiEdit");
+    importantEl.classList.toggle("primary", onlyImportant);
+    renderActiveState();
     settingsEl.addEventListener("click", () => panelEl.classList.add("open"));
     closePanelEl.addEventListener("click", (event) => {
       event.preventDefault();
@@ -925,14 +1414,16 @@
     });
     applyEl.addEventListener("click", runSearch);
     instructionEl.addEventListener("keydown", (event) => { if (event.key === "Enter") runSearch(); });
-    instructionEl.addEventListener("input", () => syncInstruction("top"));
     instructionPanelEl.addEventListener("input", () => syncInstruction("panel"));
     topicEl.addEventListener("change", async () => {
       selectedPreset = "";
+      feedMode = "all";
       activeSearch = "";
       localStorage.removeItem("pixelnews:search");
       localStorage.removeItem("pixelnews:preset");
+      localStorage.setItem("pixelnews:feedMode", feedMode);
       renderPresetButtons();
+      renderActiveState();
       await savePreferences();
       await loadFeed();
     });
@@ -948,6 +1439,12 @@
       onlyImportant = !onlyImportant;
       importantEl.classList.toggle("primary", onlyImportant);
       await savePreferences();
+      await loadFeed();
+    });
+    aiEditEl.addEventListener("click", async () => {
+      aiEditEnabled = !aiEditEnabled;
+      localStorage.setItem("pixelnews:aiEdit", aiEditEnabled ? "true" : "false");
+      renderActiveState();
       await loadFeed();
     });
     runEl.addEventListener("click", runParser);

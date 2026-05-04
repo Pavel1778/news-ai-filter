@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 
 from app.utils.mojibake import repair_text
-from app.utils.text_utils import normalize_for_hash, normalize_spaces
+from app.utils.text_utils import normalize_for_hash, normalize_spaces, strip_urls
 
 
 NEWS_VERBS = {
@@ -83,6 +83,26 @@ PROMO_TAIL_PATTERNS = [
     re.compile(r"[\s▪•·;,-]+(?:подписывайтесь|подпишитесь|скачайте приложение|наш канал)\b.*$", re.IGNORECASE | re.DOTALL),
 ]
 
+SERVICE_TEXT_PATTERNS = [
+    re.compile(
+        r"\u041f\u043e\u0445\u043e\u0436\u0435,\s+\u043e\u0434\u043d\u043e\s+\u0438\u0437\s+\u0440\u0430\u0441\u0448\u0438\u0440\u0435\u043d\u0438\u0439\s+\u0432\u0430\u0448\u0435\u0433\u043e\s+\u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430.*?\u043d\u0430\s+\u044d\u0442\u043e\u043c\s+\u0441\u0430\u0439\u0442\u0435\.?",
+        re.IGNORECASE | re.DOTALL,
+    ),
+    re.compile(
+        r"\u0412\u044b\u043f\u0443\u0449\u0435\u043d\u043e:\s*\d{2}\.\d{2}\.\d{4}.*?\u0418\u0437\u043c\u0435\u043d\u0435\u043d\u043e:\s*\d{2}\.\d{2}\.\d{4}\s*-\s*\d{2}:\d{2}",
+        re.IGNORECASE | re.DOTALL,
+    ),
+    re.compile(r"\u00a9\s*\d{4}\s*Copyright.*?(?:\.|$)", re.IGNORECASE),
+    re.compile(
+        r"France\s*24\s+\u043d\u0435\s+\u043d\u0435\u0441\u0435\u0442\s+\u043e\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0435\u043d\u043d\u043e\u0441\u0442\u0438.*?(?:\.|$)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\u0420\u0435\u0439\u0442\u0438\u043d\u0433\u0438\s+\u0430\u0443\u0434\u0438\u0442\u043e\u0440\u0438\u0438\s+\u0441\u0435\u0440\u0442\u0438\u0444\u0438\u0446\u0438\u0440\u043e\u0432\u0430\u043d\u044b.*?(?:\.|$)",
+        re.IGNORECASE,
+    ),
+]
+
 TEASER_ONLY_MARKERS = {
     "в инфографике",
     "инфографика",
@@ -92,9 +112,19 @@ TEASER_ONLY_MARKERS = {
     "читайте подробнее",
 }
 
+SOURCE_DOMAIN_RE = re.compile(r"\b(?:[a-z0-9-]+\.)+(?:ru|com|org|net|info|io|co|tv|news)\b", re.IGNORECASE)
+SOURCE_PREFIX_RE = re.compile(
+    r"^\s*(?:[a-z0-9-]+\.)+(?:ru|com|org|net|info|io|co|tv|news)\s*[-:|,.\s]+",
+    re.IGNORECASE,
+)
+
 
 def cleanup_news_text(text: str) -> str:
-    text = repair_text(text or "")
+    text = strip_urls(repair_text(text or ""))
+    text = _strip_source_domains(text)
+    text = strip_urls(text)
+    for pattern in SERVICE_TEXT_PATTERNS:
+        text = pattern.sub("", text)
     for pattern in PROMO_TAIL_PATTERNS:
         text = pattern.sub("", text)
     text = re.sub(r"[▪•·]\s*", "\n", text)
@@ -139,6 +169,9 @@ def reject_reason_for_text(text: str, *, views: int = 0, reactions: int = 0) -> 
 
 
 def _is_noise_line(line: str) -> bool:
+    stripped = line.strip(" -–—:;,.|")
+    if SOURCE_DOMAIN_RE.fullmatch(stripped):
+        return True
     normalized = normalize_for_hash(line)
     if not normalized:
         return True
@@ -151,6 +184,15 @@ def _is_noise_line(line: str) -> bool:
     if normalized in {"сайт без vpn telegram whatsapp youtube рассылка", "подписаться", "читать далее"}:
         return True
     return False
+
+
+def _strip_source_domains(text: str) -> str:
+    lines: list[str] = []
+    for line in text.splitlines() or [text]:
+        cleaned = SOURCE_PREFIX_RE.sub("", line)
+        cleaned = SOURCE_DOMAIN_RE.sub("", cleaned)
+        lines.append(cleaned)
+    return "\n".join(lines)
 
 
 def _is_low_value_only(normalized: str, words: list[str]) -> bool:

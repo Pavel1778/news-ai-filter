@@ -57,6 +57,34 @@ def test_translator_replaces_foreign_feed_fields(monkeypatch) -> None:
     assert "Студия подтвердила версии для консолей." in result.clean_text
 
 
+def test_translator_batches_foreign_feed_fields(monkeypatch) -> None:
+    translator = ArticleTranslator(settings=Settings(translation_enabled=True, translation_provider="none"))
+    calls = []
+
+    def fake_translate_text(text, source_language, max_chars=900):
+        calls.append(text)
+        return (
+            "ZXQPART0ZXQ\nРРіСЂРѕРІР°СЏ СЃС‚СѓРґРёСЏ РѕР±СЉСЏРІРёР»Р° СЂРµР»РёР·\n"
+            "ZXQPART1ZXQ\nРРіСЂР° РІС‹Р№РґРµС‚ РІ Р°РІРіСѓСЃС‚Рµ.\n"
+            "ZXQPART2ZXQ\nРЎС‚СѓРґРёСЏ РїРѕРґС‚РІРµСЂРґРёР»Р° РІРµСЂСЃРёРё РґР»СЏ РєРѕРЅСЃРѕР»РµР№."
+        )
+
+    monkeypatch.setattr(translator, "translate_text", fake_translate_text)
+
+    result = translator.translate_article(
+        title="Game studio announced a release",
+        summary="The game will launch in August.",
+        clean_text="Game studio announced a release\nThe studio confirmed console versions.",
+        source_language="en",
+    )
+
+    assert len(calls) == 1
+    assert result.translated is True
+    assert result.title == "РРіСЂРѕРІР°СЏ СЃС‚СѓРґРёСЏ РѕР±СЉСЏРІРёР»Р° СЂРµР»РёР·"
+    assert result.summary == "РРіСЂР° РІС‹Р№РґРµС‚ РІ Р°РІРіСѓСЃС‚Рµ."
+    assert "РЎС‚СѓРґРёСЏ РїРѕРґС‚РІРµСЂРґРёР»Р°" in result.clean_text
+
+
 def test_article_store_translates_future_foreign_articles(monkeypatch) -> None:
     engine = create_engine(
         "sqlite:///:memory:",

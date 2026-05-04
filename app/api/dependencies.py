@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from fastapi import Depends
@@ -11,12 +12,12 @@ from app.models.news import Article, MediaAsset
 from app.processing.clickbait import clickbait_score, is_clickbait
 from app.processing.cleaner import neutralize_title
 from app.processing.fact_checker import basic_fact_check
-from app.processing.image_fallback import topic_cover_url
 from app.processing.news_quality import cleanup_news_text
 from app.processing.summarizer import NewsSummarizer
 from app.processing.thesizer import make_theses
 from app.processing.translator import ArticleTranslator
 from app.utils.mojibake import repair_text
+from app.utils.text_utils import normalize_for_hash, normalize_spaces
 
 
 DbSession = Session
@@ -76,8 +77,8 @@ def selected_media(article: Article) -> MediaAsset | None:
     return None
 
 
-def article_image_url(article: Article, related: list[Article] | None = None) -> str:
-    direct = _direct_article_image_url(article)
+def article_image_url(article: Article, related: list[Article] | None = None) -> str | None:
+    direct = direct_article_image_url(article)
     if direct:
         return direct
     borrowed = getattr(article, "_fallback_image_url", None)
@@ -86,13 +87,13 @@ def article_image_url(article: Article, related: list[Article] | None = None) ->
     for item in related or []:
         if item.id == article.id:
             continue
-        direct = _direct_article_image_url(item)
+        direct = direct_article_image_url(item)
         if direct:
             return direct
-    return topic_cover_url(article.topic, _image_context(article))
+    return None
 
 
-def _direct_article_image_url(article: Article) -> str | None:
+def direct_article_image_url(article: Article) -> str | None:
     media_url = media_public_url(selected_media(article))
     if media_url:
         return media_url
@@ -107,17 +108,29 @@ def serialize_article(
     ai_filter_reason: str | None = None,
     summary_size: str = "medium",
     personalization_reason: str | None = None,
+    ai_edit: bool = False,
+    db: Session | None = None,
 ) -> dict:
     settings = get_settings()
     media = selected_media(article)
     related = cluster_articles or _related_articles(article)
     display_image_url = article_image_url(article, related)
-    display_fallback_image_url = topic_cover_url(article.topic, _image_context(article))
+    display_fallback_image_url = None
     fact_check = basic_fact_check(article, related).as_dict()
     bullet_limit = {"short": 2, "medium": 4, "detailed": 6}.get(summary_size, 4)
+    summary_limit = {"short": 220, "medium": 420, "detailed": 760}.get(summary_size, 420)
+    display_raw_text = cleanup_news_text(repair_text(article.raw_text))
     display_clean_text = cleanup_news_text(repair_text(article.clean_text))
-    display_summary = cleanup_news_text(repair_text(article.summary)) or NewsSummarizer().summarize_many([display_clean_text], mode=summary_size)
-    display_title = repair_text(article.title)
+    raw_display_title = repair_text(article.title)
+    display_title = _trim_dangling_title_tail(raw_display_title)
+    display_summary = cleanup_news_text(repair_text(article.summary))
+    if _should_rebuild_summary(display_title, display_summary):
+        display_summary = NewsSummarizer().summarize_many(
+            [_body_without_repeated_title(display_title, display_clean_text)],
+            mode=summary_size,
+        )
+    if not display_summary:
+        display_summary = NewsSummarizer().summarize_many([display_clean_text], mode=summary_size)
     display_language = article.language
     if settings.translation_on_read_enabled and article.language != "ru":
         translated = ArticleTranslator().translate_article(
@@ -130,7 +143,33 @@ def serialize_article(
             display_title = translated.title
             display_summary = translated.summary
             display_clean_text = translated.clean_text
+            display_raw_text = translated.clean_text
             display_language = "ru"
+    display_summary = _remove_repeated_title(display_title, display_summary)
+    display_title, display_summary = _repair_dangling_title_boundary(raw_display_title, display_title, display_summary)
+    display_summary = _fit_display_text(display_summary, summary_limit)
+    bullet_points = make_theses(
+        display_clean_text,
+        limit=bullet_limit,
+        exclude_text=f"{display_title} {display_summary}",
+    )
+    bullet_points = _filter_redundant_bullets(bullet_points, display_title, display_summary)
+    ai_editor = None
+    if ai_edit and db is not None:
+        from app.ai.post_editor import PostEditorService
+
+        edited = PostEditorService(db).edit(
+            article,
+            title=display_title,
+            summary=display_summary,
+            bullet_points=bullet_points,
+            summary_size=summary_size,
+        )
+        if edited:
+            display_title = edited.title
+            display_summary = edited.summary
+            bullet_points = edited.bullet_points
+            ai_editor = {"provider": edited.provider, "cached": edited.cached}
     clickbait = clickbait_score(article.title, article.clean_text)
     why_in_feed = "; ".join(
         reason
@@ -143,7 +182,7 @@ def serialize_article(
         "telegram_message_id": article.telegram_message_id,
         "telegram_channel_id": article.telegram_channel_id,
         "title": neutralize_title(display_title),
-        "raw_text": repair_text(article.raw_text),
+        "raw_text": display_raw_text,
         "clean_text": display_clean_text,
         "summary": display_summary,
         "image_url": display_image_url,
@@ -162,7 +201,7 @@ def serialize_article(
         "dedup_cluster_id": article.dedup_cluster_id,
         "selected_media_id": article.selected_media_id,
         "why_in_feed": why_in_feed,
-        "bullet_points": make_theses(display_clean_text, limit=bullet_limit),
+        "bullet_points": bullet_points,
         "fact_check": fact_check,
         "clickbait_score": clickbait,
         "is_clickbait": is_clickbait(article.title, article.clean_text),
@@ -170,6 +209,7 @@ def serialize_article(
         "cluster_sources": fact_check["sources"],
         "related_urls": fact_check["related_urls"],
         "ai_filter_reason": ai_filter_reason,
+        "ai_editor": ai_editor,
         "matched_reason": getattr(article, "_matched_reason", None),
         "selected_media": serialize_media(media) if media else None,
         "source": article.source,
@@ -195,3 +235,120 @@ def _image_context(article: Article) -> str:
         )
         if part
     )
+
+
+def _fit_display_text(text: str, max_chars: int) -> str:
+    text = normalize_spaces(text)
+    if len(text) <= max_chars:
+        return text
+    clipped = text[:max_chars].rsplit(" ", 1)[0].strip(" ,;:-")
+    clipped = _drop_incomplete_tail(clipped)
+    if not clipped:
+        clipped = text[:max_chars].strip()
+    if clipped.endswith((".", "!", "?")):
+        return clipped
+    return f"{clipped}."
+
+
+def _drop_incomplete_tail(text: str) -> str:
+    tail_match = re.search(r"[.!?]\s+([^.!?]+)$", text)
+    if not tail_match:
+        return text
+    tail = tail_match.group(1).strip()
+    if len(tail.split()) <= 4:
+        return text[: tail_match.start() + 1].strip()
+    return text
+
+
+def _remove_repeated_title(title: str, summary: str) -> str:
+    title = normalize_spaces(title)
+    summary = normalize_spaces(summary)
+    if not title or not summary:
+        return summary
+    if summary == title:
+        return summary
+    if summary.startswith(title):
+        trimmed = summary[len(title) :].strip(" .,:;-")
+        return trimmed or summary
+    return summary
+
+
+def _should_rebuild_summary(title: str, summary: str) -> bool:
+    summary = normalize_spaces(summary)
+    if not summary:
+        return True
+    if title and summary.startswith(normalize_spaces(title)):
+        return True
+    words = summary.split()
+    return len(words) < 7 or summary.endswith((" на фоне.", " с учетом.", " в рамках."))
+
+
+def _body_without_repeated_title(title: str, text: str) -> str:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) > 1 and normalize_for_hash(lines[0]) == normalize_for_hash(title):
+        return " ".join(lines[1:])
+    return text
+
+
+def _filter_redundant_bullets(points: list[str], title: str, summary: str) -> list[str]:
+    title_norm = normalize_for_hash(title)
+    summary_norm = normalize_for_hash(summary)
+    summary_words = {word for word in summary_norm.split() if len(word) >= 4}
+    result: list[str] = []
+    for point in points:
+        point_norm = normalize_for_hash(point)
+        if not point_norm:
+            continue
+        if title_norm and (point_norm.startswith(title_norm) or title_norm.startswith(point_norm)):
+            continue
+        if summary_norm and (point_norm.startswith(summary_norm) or summary_norm.startswith(point_norm)):
+            continue
+        point_words = {word for word in point_norm.split() if len(word) >= 4}
+        if point_words and summary_words and len(point_words & summary_words) / len(point_words) >= 0.68:
+            continue
+        result.append(point)
+    return result
+
+
+def _trim_dangling_title_tail(title: str) -> str:
+    title = normalize_spaces(title)
+    words = title.split()
+    dangling = {
+        "\u0432",
+        "\u0432\u043e",
+        "\u043d\u0430",
+        "\u043f\u043e",
+        "\u043e",
+        "\u043e\u0431",
+        "\u0434\u043b\u044f",
+        "\u0441",
+        "\u0441\u043e",
+        "\u0438",
+        "\u0438\u043b\u0438",
+        "\u043a",
+        "\u043e\u0442",
+        "\u0434\u043e",
+        "\u0438\u0437",
+        "\u0437\u0430",
+        "\u043f\u0440\u0438",
+        "\u0447\u0435\u0440\u0435\u0437",
+    }
+    while len(words) > 4 and words[-1].strip(" ,;:-").lower() in dangling:
+        words.pop()
+    return " ".join(words)
+
+
+def _repair_dangling_title_boundary(raw_title: str, title: str, summary: str) -> tuple[str, str]:
+    raw_words = normalize_spaces(raw_title).split()
+    if not raw_words or normalize_spaces(raw_title) == title:
+        return title, summary
+    dangling = raw_words[-1].strip(" ,;:-").lower()
+    if not dangling or not summary.lower().startswith(f"{dangling} "):
+        return title, summary
+    first_sentence, sep, rest = summary.partition(".")
+    words = first_sentence.split()
+    if not 2 <= len(words) <= 6:
+        return title, summary
+    repaired_title = normalize_spaces(f"{title} {first_sentence}")
+    repaired_summary = normalize_spaces(rest) if sep else ""
+    return repaired_title, repaired_summary or summary

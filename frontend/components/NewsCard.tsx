@@ -1,5 +1,7 @@
+import { assetUrl } from "../lib/api";
+
 export default function NewsCard({ item }: { item: any }) {
-  const image = item.selected_media?.public_url;
+  const image = assetUrl(item.selected_media?.public_url || item.image_url);
 
   return (
     <article className="card">

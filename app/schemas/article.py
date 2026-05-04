@@ -41,6 +41,7 @@ class ArticleRead(BaseModel):
     cluster_sources: list[str] = Field(default_factory=list)
     related_urls: list[str] = Field(default_factory=list)
     ai_filter_reason: str | None = None
+    ai_editor: dict | None = None
     matched_reason: str | None = None
     selected_media: MediaAssetRead | None = None
     source: SourceRead | None = None

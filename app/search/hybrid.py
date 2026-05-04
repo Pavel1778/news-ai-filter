@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from difflib import SequenceMatcher
@@ -162,7 +163,7 @@ def parse_hybrid_query(q: str | None) -> HybridSearchQuery:
     raw = " ".join((q or "").strip().split())
     normalized = normalize_for_hash(raw)
     tokens: list[str] = []
-    for token in normalized.split():
+    for token in _query_tokens(normalized):
         if token in STOP_WORDS:
             continue
         if len(token) < 3 and token not in ALLOWED_SHORT_WORDS:
@@ -174,6 +175,16 @@ def parse_hybrid_query(q: str | None) -> HybridSearchQuery:
     for concept in concepts:
         expanded.update(_normalized_concept_terms(concept))
     return HybridSearchQuery(raw=raw, normalized=normalized, tokens=tokens[:14], concepts=concepts, expanded_terms=expanded)
+
+
+def _query_tokens(normalized: str) -> list[str]:
+    tokens: list[str] = []
+    for token in normalized.split():
+        parts = [part for part in re.split(r"[-_\u2010-\u2015]+", token) if part]
+        if len(parts) > 1:
+            tokens.extend(parts)
+        tokens.append(token)
+    return tokens
 
 
 def rank_articles(articles: list[Article], query: HybridSearchQuery) -> list[Article]:
@@ -273,7 +284,7 @@ def score_article(article: Article, query: HybridSearchQuery) -> SearchMatch | N
 
     score += len(exact_title) * 34
     score += len(exact_summary) * 24
-    score += len(exact_text) * 10
+    score += len(exact_text) * 14
     score += len(exact_topic_source) * 8
     score += len(exact_keywords) * 26
 
@@ -314,10 +325,20 @@ def _passes_relevance_gate(match: SearchMatch, query: HybridSearchQuery) -> bool
         return match.score >= 55
     if match.score >= 42:
         return True
+    if _looks_like_place_query(query):
+        return match.score >= 24
     if len(query.tokens) == 1:
-        return match.score >= 18
+        return match.score >= 14
     useful_terms = [token for token in query.tokens if token not in STOP_WORDS]
     return bool(useful_terms) and match.score >= max(32, min(56, len(useful_terms) * 16))
+
+
+def _looks_like_place_query(query: HybridSearchQuery) -> bool:
+    if len(query.tokens) > 4:
+        return False
+    return any("-" in token for token in query.tokens) or any(
+        token.endswith(("ск", "ово", "ево", "ино", "бург", "град", "дону")) for token in query.tokens
+    )
 
 
 def _article_has_query_concept(article: Article, query: HybridSearchQuery) -> bool:

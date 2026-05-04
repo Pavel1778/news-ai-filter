@@ -20,7 +20,7 @@ class LLMClient:
     def complete_sync(self, prompt: str) -> str:
         provider = self.settings.ai_filter_provider.lower()
         if provider == "ollama":
-            with httpx.Client(timeout=self.settings.ai_filter_timeout_seconds) as client:
+            with httpx.Client(timeout=self.settings.ai_filter_timeout_seconds, trust_env=False) as client:
                 response = client.post(
                     f"{self.settings.ai_filter_base_url.rstrip('/')}/api/generate",
                     json={"model": self.settings.ai_filter_model, "prompt": prompt, "stream": False},
@@ -30,7 +30,7 @@ class LLMClient:
         if provider in {"openai", "openai_compatible"}:
             if not self.settings.ai_filter_api_key:
                 raise RuntimeError("OpenAI-compatible API key is not configured")
-            with httpx.Client(timeout=self.settings.ai_filter_timeout_seconds) as client:
+            with httpx.Client(timeout=self.settings.ai_filter_timeout_seconds, trust_env=False) as client:
                 response = client.post(
                     f"{self.settings.ai_filter_base_url.rstrip('/')}/chat/completions",
                     headers={"Authorization": f"Bearer {self.settings.ai_filter_api_key}"},

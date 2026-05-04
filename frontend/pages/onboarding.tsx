@@ -1,5 +1,6 @@
 import { useRouter } from "next/router";
 import TopicSelector from "../components/TopicSelector";
+import { apiUrl } from "../lib/api";
 
 const topics = ["ИИ", "Бизнес", "Крипта", "Политика", "Наука", "Стартапы", "Технологии", "Игры"];
 
@@ -7,7 +8,7 @@ export default function OnboardingPage() {
   const router = useRouter();
 
   async function complete(interests: string[]) {
-    await fetch("/onboarding/complete", {
+    await fetch(apiUrl("/onboarding/complete"), {
       method: "POST",
       headers: {"content-type": "application/json"},
       body: JSON.stringify({ interests })

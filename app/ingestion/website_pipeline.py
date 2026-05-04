@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.ingestion.article_extractor import extract_article, extract_article_links
 from app.ingestion.article_store import ArticleStore
 from app.ingestion.dto import ParsedArticle
+from app.models.news import Article
 from app.ingestion.rss.rss_client import RSSClient
 from app.models.source import Source
 from app.utils.logger import get_logger
@@ -76,6 +77,10 @@ class WebsitePipeline:
             home_html = await self.client.fetch(source.url)
             links = extract_article_links(home_html, source.url)[:limit]
             stats["sources_processed"] += 1
+            links, skipped_duplicates = self._split_new_links(links)
+            if skipped_duplicates:
+                stats["duplicates"] += skipped_duplicates
+                stats["articles_skipped_duplicates"] += skipped_duplicates
             store = ArticleStore(self.db)
             now = datetime.now(tz=UTC)
             extracted_items = await self._extract_links_limited(links)
@@ -152,6 +157,24 @@ class WebsitePipeline:
                 }
             )
             logger.exception("Website ingestion failed for %s", source.title)
+
+    def _split_new_links(self, links: list[str]) -> tuple[list[str], int]:
+        if not links:
+            return [], 0
+
+        existing_links: set[str] = set()
+        rows = self.db.execute(
+            select(Article.url, Article.source_url, Article.canonical_url).where(
+                (Article.url.in_(links))
+                | (Article.source_url.in_(links))
+                | (Article.canonical_url.in_(links))
+            )
+        )
+        for row in rows:
+            existing_links.update(value for value in row if value)
+
+        new_links = [link for link in links if link not in existing_links]
+        return new_links, len(links) - len(new_links)
 
     async def _extract_links_limited(
         self,

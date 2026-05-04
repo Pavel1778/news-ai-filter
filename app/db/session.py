@@ -74,6 +74,10 @@ def _ensure_runtime_schema() -> None:
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_articles_content_hash ON articles (content_hash)"))
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_articles_external_id ON articles (external_id)"))
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_articles_source_status_published ON articles (source_id, status, published_at)"))
+        if "article_edit_cache" in tables:
+            cache_columns = {column["name"] for column in inspector.get_columns("article_edit_cache")}
+            _add_column(connection, cache_columns, "article_edit_cache", "source_hash", "VARCHAR(64) NOT NULL DEFAULT ''")
+            connection.execute(text("CREATE INDEX IF NOT EXISTS ix_article_edit_cache_article_id ON article_edit_cache (article_id)"))
 
 
 def _add_column(connection, existing_columns: set[str], table: str, column: str, ddl: str) -> None:

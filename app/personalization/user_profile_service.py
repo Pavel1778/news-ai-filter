@@ -217,8 +217,8 @@ def _clean_string_list(items: Any) -> list[str]:
 _DEFAULT_PROFILE: dict[str, Any] = {
     "interests": [],
     "language": None,
-    "only_important": False,
-    "summary_length": "medium",
+    "only_important": True,
+    "summary_length": "short",
     "opened_article_ids": [],
     "saved_article_ids": [],
     "hidden_article_ids": [],

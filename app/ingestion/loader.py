@@ -90,8 +90,9 @@ class IngestionLoader:
         limit: int | None = None,
         source_ids: list[int] | None = None,
         query: str | None = None,
+        preset: str | None = None,
     ) -> dict:
-        source_usernames = None if source_ids else self._source_scope_for_query(query)
+        source_usernames = None if source_ids else self._source_scope_for_query(query, preset)
         rss_stats = await RSSPipeline(self.db).run(
             limit=limit,
             source_ids=source_ids,
@@ -104,12 +105,15 @@ class IngestionLoader:
             source_usernames=source_usernames,
             date_range=period,
         )
-        telegram_stats = await TelegramParser(self.db).run(
-            limit=limit,
-            source_ids=source_ids,
-            source_usernames=source_usernames,
-            date_range=period,
-        )
+        try:
+            telegram_stats = await TelegramParser(self.db).run(
+                limit=limit,
+                source_ids=source_ids,
+                source_usernames=source_usernames,
+                date_range=period,
+            )
+        except Exception as exc:
+            telegram_stats = _failed_pipeline_stats("telegram", exc)
         stats = _combine_ingest_stats(rss_stats, website_stats, telegram_stats)
         stats.update(
             {
@@ -120,12 +124,19 @@ class IngestionLoader:
                 "website": website_stats,
                 "telegram": telegram_stats,
                 "query": query,
+                "preset": preset,
                 "source_usernames": source_usernames,
             }
         )
         return stats
 
-    def _source_scope_for_query(self, query: str | None) -> list[str] | None:
+    def _source_scope_for_query(self, query: str | None, preset: str | None = None) -> list[str] | None:
+        if preset:
+            selected = [
+                *source_usernames_for_preset(preset),
+                *GENERAL_QUERY_SOURCE_USERNAMES,
+            ]
+            return list(dict.fromkeys(selected)) or GENERAL_QUERY_SOURCE_USERNAMES
         if not query:
             return None
         inferred = infer_preset_from_instruction(query)
@@ -206,3 +217,21 @@ def _combine_ingest_stats(*items: dict) -> dict:
         totals["errors_count"] += int(stats.get("errors_count", len(stats.get("errors", []))) or 0)
         totals["errors"].extend(stats.get("errors", []))
     return totals
+
+
+def _failed_pipeline_stats(name: str, exc: Exception) -> dict:
+    return {
+        "sources_processed": 0,
+        "articles_found": 0,
+        "articles_created": 0,
+        "articles_skipped_duplicates": 0,
+        "articles_rejected": 0,
+        "errors_count": 1,
+        "errors": [
+            {
+                "source": name,
+                "error_type": exc.__class__.__name__,
+                "error": str(exc),
+            }
+        ],
+    }

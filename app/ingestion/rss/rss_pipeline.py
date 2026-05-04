@@ -112,6 +112,10 @@ class RSSPipeline:
             stats["articles_found"] += len(items)
             newest_at = last_parsed_at
             newest_message_id = source.last_message_id or 0
+            items, skipped_duplicates = self._split_new_items(source.id, items)
+            if skipped_duplicates:
+                stats["duplicates"] += skipped_duplicates
+                stats["articles_skipped_duplicates"] += skipped_duplicates
             store = ArticleStore(self.db)
             parsed_items = await self._parse_items_limited(source, items)
             for item, parsed in parsed_items:
@@ -159,6 +163,43 @@ class RSSPipeline:
             stats["errors_count"] += 1
             stats["errors"].append({"source": source.title, "error": str(exc)})
             logger.exception("RSS ingestion failed for %s", source.title)
+
+    def _split_new_items(self, source_id: int, items: list[RSSItem]) -> tuple[list[RSSItem], int]:
+        if not items:
+            return [], 0
+
+        external_ids = [item.external_id for item in items if item.external_id]
+        links = [item.link for item in items if item.link]
+
+        existing_external_ids: set[str] = set()
+        existing_links: set[str] = set()
+
+        if external_ids:
+            existing_external_ids = set(
+                self.db.scalars(
+                    select(Article.external_id).where(
+                        Article.source_id == source_id,
+                        Article.external_id.in_(external_ids),
+                    )
+                )
+            )
+        if links:
+            link_rows = self.db.execute(
+                select(Article.url, Article.source_url, Article.canonical_url).where(
+                    (Article.url.in_(links))
+                    | (Article.source_url.in_(links))
+                    | (Article.canonical_url.in_(links))
+                )
+            )
+            for row in link_rows:
+                existing_links.update(value for value in row if value)
+
+        new_items = [
+            item
+            for item in items
+            if item.external_id not in existing_external_ids and (item.link is None or item.link not in existing_links)
+        ]
+        return new_items, len(items) - len(new_items)
 
     async def _parse_items_limited(
         self,
