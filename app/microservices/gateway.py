@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from itertools import cycle
 
 import httpx
@@ -14,7 +15,21 @@ def _backend_urls() -> list[str]:
     return urls or ["http://127.0.0.1:8001"]
 
 
-app = FastAPI(title="PixelNews gateway/load balancer", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.client = httpx.AsyncClient(
+        timeout=180.0,
+        follow_redirects=False,
+        trust_env=False,
+        limits=httpx.Limits(max_connections=200, max_keepalive_connections=80),
+    )
+    try:
+        yield
+    finally:
+        await app.state.client.aclose()
+
+
+app = FastAPI(title="PixelNews gateway/load balancer", version="0.1.0", lifespan=lifespan)
 _backends = _backend_urls()
 _round_robin = cycle(_backends)
 
@@ -37,13 +52,12 @@ async def proxy(path: str, request: Request) -> Response:
     }
     headers["x-pixelnews-gateway"] = "1"
     try:
-        async with httpx.AsyncClient(timeout=180.0, follow_redirects=False, trust_env=False) as client:
-            upstream = await client.request(
-                request.method,
-                url,
-                content=await request.body(),
-                headers=headers,
-            )
+        upstream = await request.app.state.client.request(
+            request.method,
+            url,
+            content=await request.body(),
+            headers=headers,
+        )
     except httpx.HTTPError as exc:
         return Response(content=f"Upstream unavailable: {exc}", status_code=502)
     excluded = {"content-encoding", "transfer-encoding", "connection"}

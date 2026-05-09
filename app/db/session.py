@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -12,10 +12,25 @@ from app.db.base import Base
 
 settings = get_settings()
 
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
+sqlite_timeout_seconds = max(settings.sqlite_busy_timeout_ms / 1000, 0.5)
+connect_args = (
+    {"check_same_thread": False, "timeout": sqlite_timeout_seconds}
+    if settings.database_url.startswith("sqlite")
+    else {}
+)
 
 engine = create_engine(settings.database_url, connect_args=connect_args, future=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+
+
+if settings.database_url.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragmas(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute(f"PRAGMA busy_timeout={settings.sqlite_busy_timeout_ms}")
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.close()
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -78,6 +93,10 @@ def _ensure_runtime_schema() -> None:
             cache_columns = {column["name"] for column in inspector.get_columns("article_edit_cache")}
             _add_column(connection, cache_columns, "article_edit_cache", "source_hash", "VARCHAR(64) NOT NULL DEFAULT ''")
             connection.execute(text("CREATE INDEX IF NOT EXISTS ix_article_edit_cache_article_id ON article_edit_cache (article_id)"))
+        if "users" in tables:
+            user_columns = {column["name"] for column in inspector.get_columns("users")}
+            _add_column(connection, user_columns, "users", "password_hash", "VARCHAR(512)")
+            _add_column(connection, user_columns, "users", "last_login_at", "DATETIME")
 
 
 def _add_column(connection, existing_columns: set[str], table: str, column: str, ddl: str) -> None:

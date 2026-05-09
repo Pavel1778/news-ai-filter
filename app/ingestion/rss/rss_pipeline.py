@@ -117,36 +117,38 @@ class RSSPipeline:
                 stats["duplicates"] += skipped_duplicates
                 stats["articles_skipped_duplicates"] += skipped_duplicates
             store = ArticleStore(self.db)
-            parsed_items = await self._parse_items_limited(source, items)
-            for item, parsed in parsed_items:
-                if isinstance(parsed, Exception):
-                    stats["errors_count"] += 1
-                    stats["errors"].append(
-                        {
-                            "source_id": source.id,
-                            "source": source.title,
-                            "url": item.link,
-                            "error_type": parsed.__class__.__name__,
-                            "error": str(parsed),
-                        }
-                    )
-                    continue
-                article, state = store.save(parsed)
-                if state == "duplicate":
-                    stats["duplicates"] += 1
-                    stats["articles_skipped_duplicates"] += 1
-                    continue
-                if state.startswith("rejected"):
-                    stats["articles_rejected"] += 1
-                    continue
-                item_published_at = _as_utc(item.published_at)
-                newest_at = max(newest_at, item_published_at) if newest_at else item_published_at
-                newest_message_id = max(newest_message_id, article.id if article else 0)
-                stats["media_found"] += min(len(item.media_urls), 4)
-                stats["new_saved"] += 1
-                stats["articles_created"] += 1
-                stats["raw_saved"] += 1
-                stats["queued_processing"] += 1
+            for chunk_start in range(0, len(items), 10):
+                parsed_items = await self._parse_items_limited(source, items[chunk_start : chunk_start + 10])
+                for item, parsed in parsed_items:
+                    if isinstance(parsed, Exception):
+                        stats["errors_count"] += 1
+                        stats["errors"].append(
+                            {
+                                "source_id": source.id,
+                                "source": source.title,
+                                "url": item.link,
+                                "error_type": parsed.__class__.__name__,
+                                "error": str(parsed),
+                            }
+                        )
+                        continue
+                    article, state = store.save(parsed)
+                    if state == "duplicate":
+                        stats["duplicates"] += 1
+                        stats["articles_skipped_duplicates"] += 1
+                        continue
+                    if state.startswith("rejected"):
+                        stats["articles_rejected"] += 1
+                        continue
+                    item_published_at = _as_utc(item.published_at)
+                    newest_at = max(newest_at, item_published_at) if newest_at else item_published_at
+                    newest_message_id = max(newest_message_id, article.id if article else 0)
+                    stats["media_found"] += min(len(item.media_urls), 4)
+                    stats["new_saved"] += 1
+                    stats["articles_created"] += 1
+                    stats["raw_saved"] += 1
+                    stats["queued_processing"] += 1
+                self.db.commit()
             if newest_at:
                 source.last_parsed_at = newest_at
                 source.last_success_at = datetime.now(tz=UTC)

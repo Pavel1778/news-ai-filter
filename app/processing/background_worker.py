@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import get_settings
 from app.ingestion.rss.rss_client import RSSClient
 from app.models.news import Article
 from app.processing.media_selector import MediaCandidate
@@ -21,7 +22,7 @@ class BackgroundArticleProcessor:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    async def process_pending(self, limit: int = 20) -> dict[str, Any]:
+    async def process_pending(self, limit: int = 20, *, ignore_parser_lock: bool = False) -> dict[str, Any]:
         articles = list(
             self.db.scalars(
                 select(Article)
@@ -98,3 +99,24 @@ def _mime_from_url(url: str) -> str | None:
     if lowered.endswith(".webp"):
         return "image/webp"
     return None
+
+
+def _parser_is_running() -> bool:
+    lock_path = get_settings().queue_dir / "parser-run.lock"
+    if not lock_path.exists():
+        return False
+    try:
+        age_seconds = lock_path.stat().st_mtime
+    except OSError:
+        return False
+    # Parser lock TTL is intentionally duplicated here to avoid importing API routes
+    # into the background worker and creating a circular dependency.
+    import time
+
+    if time.time() - age_seconds > 45 * 60:
+        try:
+            lock_path.unlink()
+        except OSError:
+            pass
+        return False
+    return True

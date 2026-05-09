@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import os
 from datetime import UTC, datetime
+from pathlib import Path
 from time import monotonic
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -15,12 +18,13 @@ from app.ingestion.loader import IngestionLoader
 from app.ingestion.periods import SUPPORTED_PERIODS, resolve_parse_period
 from app.models.parser import ParserError, ParserRun
 from app.platform.fanout_client import enqueue_fanout_job
-from app.processing.background_worker import BackgroundArticleProcessor
+from app.processing.background_worker import BackgroundArticleProcessor  # Backward-compatible test patch target.
 
 
 router = APIRouter(prefix="/parser", tags=["parser"])
 admin_router = APIRouter(prefix="/admin/parser", tags=["admin-parser"])
 _last_parser_run: float = 0
+PARSER_LOCK_TTL_SECONDS = 45 * 60
 
 
 class ParserRunRequest(BaseModel):
@@ -39,6 +43,7 @@ class ParserRunRequest(BaseModel):
 async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depends(db_session)) -> dict:
     global _last_parser_run
     settings = get_settings()
+    _expire_stale_parser_runs(db, settings)
     now = monotonic()
     if now - _last_parser_run < settings.parser_run_min_interval_seconds:
         raise HTTPException(status_code=429, detail="Parser run is rate limited")
@@ -52,6 +57,11 @@ async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depe
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    lock_path = _parser_lock_path(settings)
+    lock_acquired = _acquire_parser_lock(lock_path, ttl_seconds=settings.parser_run_timeout_seconds + 60)
+    if not lock_acquired:
+        raise HTTPException(status_code=429, detail="Parser is already running")
+
     parser_run = ParserRun(
         period=period.name,
         date_from=period.date_from,
@@ -64,15 +74,17 @@ async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depe
     db.refresh(parser_run)
 
     try:
-        result = await IngestionLoader(db).run_period(
-            period=period,
-            source_ids=payload.source_ids,
-            query=payload.query or payload.instruction,
-            preset=payload.preset,
-            limit=payload.limit,
+        ingest_limit = payload.limit or (60 if period.name in {"today", "last_24h"} else None)
+        result = await asyncio.wait_for(
+            IngestionLoader(db).run_period(
+                period=period,
+                source_ids=payload.source_ids,
+                query=payload.query or payload.instruction,
+                preset=payload.preset,
+                limit=ingest_limit,
+            ),
+            timeout=settings.parser_run_timeout_seconds,
         )
-        process_limit = max(payload.limit or settings.background_process_batch_size, 1)
-        processing = await BackgroundArticleProcessor(db).process_pending(limit=process_limit)
         _store_parser_errors(db, parser_run.id, result.get("errors", []))
         parser_run.status = "failed" if result.get("errors_count", 0) and not result.get("articles_created", 0) else "success"
         parser_run.finished_at = datetime.now(tz=UTC)
@@ -85,6 +97,11 @@ async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depe
         parser_run.logs_json = json.dumps(result.get("errors", []), ensure_ascii=False)
         db.add(parser_run)
         db.commit()
+        processing = {
+            "deferred": True,
+            "worker": "article-worker",
+            "queued": parser_run.articles_created,
+        }
         fanout_job_id = enqueue_fanout_job(
             "parser.completed",
             {
@@ -112,13 +129,15 @@ async def run_parser(payload: ParserRunRequest | None = None, db: Session = Depe
         }
     except Exception:
         db.rollback()
-        parser_run = db.scalar(select(ParserRun).where(ParserRun.id == parser_run.id))
-        if parser_run:
-            parser_run.status = "failed"
-            parser_run.finished_at = datetime.now(tz=UTC)
-            db.add(parser_run)
+        failed_run = db.scalar(select(ParserRun).where(ParserRun.id == parser_run.id))
+        if failed_run:
+            failed_run.status = "failed"
+            failed_run.finished_at = datetime.now(tz=UTC)
+            db.add(failed_run)
             db.commit()
         raise
+    finally:
+        _release_parser_lock(lock_path)
 
 
 @router.get("/runs")
@@ -197,3 +216,63 @@ def _store_parser_errors(db: Session, parser_run_id: int, errors: list[dict]) ->
                 error_message=str(error.get("error") or error.get("error_message") or error),
             )
         )
+
+
+def _parser_lock_path(settings) -> Path:
+    path = settings.queue_dir / "parser-run.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _acquire_parser_lock(path: Path, ttl_seconds: int = PARSER_LOCK_TTL_SECONDS) -> bool:
+    now = datetime.now(tz=UTC).timestamp()
+    if path.exists():
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            if now - float(payload.get("created_at", 0)) < ttl_seconds:
+                return False
+        except Exception:
+            pass
+        try:
+            path.unlink()
+        except OSError:
+            return False
+    try:
+        handle = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    with os.fdopen(handle, "w", encoding="utf-8") as file:
+        json.dump({"pid": os.getpid(), "created_at": now}, file)
+    return True
+
+
+def _release_parser_lock(path: Path) -> None:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError:
+        pass
+
+
+def _expire_stale_parser_runs(db: Session, settings) -> None:
+    cutoff_seconds = max(settings.parser_run_timeout_seconds * 2, PARSER_LOCK_TTL_SECONDS)
+    cutoff = datetime.now(tz=UTC).timestamp() - cutoff_seconds
+    stale_runs = db.scalars(
+        select(ParserRun).where(ParserRun.status == "running").where(ParserRun.finished_at.is_(None))
+    ).all()
+    changed = False
+    for run in stale_runs:
+        started = run.started_at
+        if started is None:
+            continue
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=UTC)
+        if started.timestamp() <= cutoff:
+            run.status = "failed"
+            run.finished_at = datetime.now(tz=UTC)
+            run.logs_json = json.dumps([{"error": "Parser run expired after timeout"}], ensure_ascii=False)
+            db.add(run)
+            changed = True
+    if changed:
+        db.commit()

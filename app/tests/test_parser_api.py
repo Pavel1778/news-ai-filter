@@ -35,7 +35,7 @@ def test_parser_run_accepts_preset_and_passes_it_to_ingestion(monkeypatch):
             "errors": [],
         }
 
-    async def fake_process_pending(self, limit):
+    async def fake_process_pending(self, limit, *, ignore_parser_lock=False):
         return {"processed": 0, "limit": limit}
 
     def override_db():
@@ -44,6 +44,7 @@ def test_parser_run_accepts_preset_and_passes_it_to_ingestion(monkeypatch):
     monkeypatch.setattr(parser_routes.IngestionLoader, "run_period", fake_run_period)
     monkeypatch.setattr(parser_routes.BackgroundArticleProcessor, "process_pending", fake_process_pending)
     parser_routes._last_parser_run = 0
+    parser_routes._release_parser_lock(parser_routes._parser_lock_path(parser_routes.get_settings()))
     app.dependency_overrides[db_session] = override_db
     try:
         with TestClient(app) as client:
@@ -51,4 +52,5 @@ def test_parser_run_accepts_preset_and_passes_it_to_ingestion(monkeypatch):
         assert response.status_code == 200
         assert captured == {"query": "Nintendo", "preset": "games", "limit": 5, "period": "today"}
     finally:
+        parser_routes._release_parser_lock(parser_routes._parser_lock_path(parser_routes.get_settings()))
         app.dependency_overrides.clear()

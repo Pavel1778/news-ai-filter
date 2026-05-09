@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 
+from app.search.alias_expander import expand_query_aliases
 from app.search.date_intent import DateRange, MONTH_WORDS, parse_date_range
+from app.search.query_normalizer import normalize_query_text
 from app.utils.text_utils import normalize_for_hash
 
 
@@ -52,7 +55,7 @@ STOP_WORDS = {
 }
 
 NEGATIVE_MARKERS = {"без", "исключи", "убери", "кроме"}
-ALLOWED_SHORT = {"ai", "ии", "it", "vr", "ar", "ml"}
+ALLOWED_SHORT = {"ai", "ии", "it", "vr", "ar", "ml", "cs", "кс", "ps"}
 
 TOPIC_ALIASES: dict[str, tuple[str, ...]] = {
     "ai": ("ии", "ai", "нейросет", "openai", "chatgpt", "llm", "искусственный интеллект"),
@@ -85,6 +88,21 @@ TOPIC_ALIASES: dict[str, tuple[str, ...]] = {
         "esports",
         "e-sports",
         "gaming",
+        "dota",
+        "counter strike",
+        "cs2",
+        "\u0434\u043e\u0442\u0430",
+        "\u043a\u04412",
+        "gta",
+        "\u0433\u0442\u0430",
+        "minecraft",
+        "\u043c\u0430\u0439\u043d\u043a\u0440\u0430\u0444\u0442",
+        "roblox",
+        "\u0440\u043e\u0431\u043b\u043e\u043a\u0441",
+        "fortnite",
+        "\u0444\u043e\u0440\u0442\u043d\u0430\u0439\u0442",
+        "valorant",
+        "\u0432\u0430\u043b\u043e\u0440\u0430\u043d\u0442",
         "playstation",
         "xbox",
         "steam",
@@ -156,9 +174,11 @@ WHOLE_WORD_ALIASES = {"спорт"}
 
 def parse_query_intent(query: str | None) -> QueryIntent:
     raw = query or ""
-    normalized = normalize_for_hash(raw)
+    normalized = normalize_query_text(raw)
     tokens = _query_tokens(normalized)
-    preset = _infer_preset(normalized)
+    alias_text = " ".join(sorted(expand_query_aliases(normalized)))
+    expanded_normalized = normalize_for_hash(f"{normalized} {alias_text}")
+    preset = _infer_preset(expanded_normalized)
     topics = set(PRESET_TOPICS.get(preset or "", set()))
     if "фронт" in normalized or "сво" in normalized or "украин" in normalized:
         topics.update({"politics", "world"})
@@ -207,7 +227,16 @@ def _alias_matches(alias: str, normalized: str, words: set[str]) -> bool:
         return bool(_short_forms(alias) & words)
     if len(alias) <= 2:
         return alias in words
-    return alias in normalized
+    if alias in normalized:
+        return True
+    alias_words = normalize_for_hash(alias).split()
+    if len(alias_words) == 1 and len(alias_words[0]) >= 5:
+        target = alias_words[0]
+        return any(
+            abs(len(word) - len(target)) <= 2 and SequenceMatcher(None, word, target).ratio() >= 0.84
+            for word in words
+        )
+    return False
 
 
 def _has_cyrillic(value: str) -> bool:

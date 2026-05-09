@@ -454,6 +454,195 @@ def test_date_feed_query_understands_absolute_russian_day_month():
         app.dependency_overrides.clear()
 
 
+def test_date_feed_query_excludes_next_calendar_day():
+    client, db = _client_with_data()
+    try:
+        _add_article(
+            db,
+            1,
+            "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 5 \u043c\u0430\u044f",
+            "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0440\u043e\u0432\u043d\u043e \u0437\u0430 \u043f\u044f\u0442\u043e\u0435 \u043c\u0430\u044f.",
+            "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0440\u043e\u0432\u043d\u043e \u0437\u0430 \u043f\u044f\u0442\u043e\u0435 \u043c\u0430\u044f.",
+            datetime(2026, 5, 5, 12, 0, tzinfo=UTC),
+            topic="local",
+            importance_score=50,
+        )
+        _add_article(
+            db,
+            1,
+            "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 6 \u043c\u0430\u044f",
+            "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0434\u0435\u043d\u044c.",
+            "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0434\u0435\u043d\u044c.",
+            datetime(2026, 5, 6, 12, 0, tzinfo=UTC),
+            topic="local",
+            importance_score=50,
+        )
+        db.commit()
+        response = client.get("/articles/search", params={"q": "\u043d\u043e\u0432\u043e\u0441\u0442\u0438 5 \u043c\u0430\u044f", "period": "all"})
+        assert response.status_code == 200
+        titles = [item["title"] for item in response.json()["items"]]
+        assert "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 5 \u043c\u0430\u044f" in titles
+        assert "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 6 \u043c\u0430\u044f" not in titles
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_daily_feed_query_excludes_low_value_celebrity_lifestyle_news():
+    client, db = _client_with_data()
+    try:
+        now = datetime.now(tz=UTC)
+        weak_title = "\u041f\u0435\u0432\u0435\u0446 \u0428\u0443\u0440\u0430 \u043a\u0443\u043f\u0438\u043b \u043a\u0432\u0430\u0440\u0442\u0438\u0440\u0443"
+        strong_title = "\u0412 \u0418\u0440\u0430\u043d\u0435 \u043e\u0442\u0440\u0435\u0430\u0433\u0438\u0440\u043e\u0432\u0430\u043b\u0438 \u043d\u0430 \u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0435 \u0421\u0428\u0410"
+        _add_article(
+            db,
+            1,
+            weak_title,
+            "\u0428\u0443\u0440\u0430 \u043f\u0440\u0438\u0437\u043d\u0430\u043b\u0441\u044f, \u0447\u0442\u043e \u043a\u0443\u043f\u0438\u043b \u043a\u0432\u0430\u0440\u0442\u0438\u0440\u0443, \u0430 \u0443 \u0430\u0440\u0442\u0438\u0441\u0442\u0430 \u0435\u0441\u0442\u044c \u0441\u043e\u0431\u0430\u043a\u0430.",
+            "\u041f\u0435\u0432\u0435\u0446 \u0428\u0443\u0440\u0430 \u043a\u0443\u043f\u0438\u043b \u043a\u0432\u0430\u0440\u0442\u0438\u0440\u0443. \u0428\u0443\u0440\u0430 \u043f\u0440\u0438\u0437\u043d\u0430\u043b\u0441\u044f, \u0447\u0442\u043e \u0435\u043c\u0443 \u043d\u0443\u0436\u043d\u0430 \u0431\u043e\u043b\u044c\u0448\u0430\u044f \u043f\u043b\u043e\u0449\u0430\u0434\u044c \u0438 \u0443 \u043d\u0435\u0433\u043e \u0435\u0441\u0442\u044c \u0441\u043e\u0431\u0430\u043a\u0430.",
+            now,
+            topic="culture",
+            importance_score=38,
+        )
+        _add_article(
+            db,
+            1,
+            strong_title,
+            "\u0412\u043b\u0430\u0441\u0442\u0438 \u0418\u0440\u0430\u043d\u0430 \u043e\u0442\u0432\u0435\u0442\u0438\u043b\u0438 \u043d\u0430 \u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0435 \u0421\u0428\u0410 \u043e \u043f\u0435\u0440\u0435\u043c\u0438\u0440\u0438\u0438.",
+            "\u0412\u043b\u0430\u0441\u0442\u0438 \u0418\u0440\u0430\u043d\u0430 \u043e\u0442\u0432\u0435\u0442\u0438\u043b\u0438 \u043d\u0430 \u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0435 \u0421\u0428\u0410 \u043e \u043f\u0435\u0440\u0435\u043c\u0438\u0440\u0438\u0438 \u0438 \u0443\u0441\u043b\u043e\u0432\u0438\u044f\u0445 \u0434\u0438\u0430\u043b\u043e\u0433\u0430.",
+            now,
+            topic="politics",
+            importance_score=45,
+        )
+        db.commit()
+        response = client.get("/articles/search", params={"q": "\u043d\u043e\u0432\u043e\u0441\u0442\u0438 \u0434\u043d\u044f", "period": "all", "limit": 60})
+        assert response.status_code == 200
+        titles = [item["title"] for item in response.json()["items"]]
+        assert strong_title in titles
+        assert weak_title not in titles
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_date_feed_query_ignores_stale_feed_filters():
+    client, db = _client_with_data()
+    try:
+        _add_article(
+            db,
+            1,
+            "\u041d\u0435\u0431\u043e\u043b\u044c\u0448\u0430\u044f \u043d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 \u043f\u044f\u0442\u043e\u0435 \u043c\u0430\u044f",
+            "\u0421\u0432\u0435\u0436\u0430\u044f \u043d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 \u0443\u043a\u0430\u0437\u0430\u043d\u043d\u0443\u044e \u0434\u0430\u0442\u0443.",
+            "\u0421\u0432\u0435\u0436\u0430\u044f \u043d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 \u0443\u043a\u0430\u0437\u0430\u043d\u043d\u0443\u044e \u0434\u0430\u0442\u0443.",
+            datetime(2026, 5, 5, 12, 0, tzinfo=UTC),
+            topic="local",
+            importance_score=5,
+        )
+        db.commit()
+        response = client.get(
+            "/articles/search",
+            params={
+                "q": "\u043d\u043e\u0432\u043e\u0441\u0442\u0438 5 \u043c\u0430\u044f",
+                "period": "all",
+                "preset": "ai",
+                "feed_mode": "important",
+                "only_important": True,
+            },
+        )
+        assert response.status_code == 200
+        titles = [item["title"] for item in response.json()["items"]]
+        assert "\u041d\u0435\u0431\u043e\u043b\u044c\u0448\u0430\u044f \u043d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 \u043f\u044f\u0442\u043e\u0435 \u043c\u0430\u044f" in titles
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_date_feed_query_tolerates_typos_case_and_keyboard_layout():
+    client, db = _client_with_data()
+    try:
+        _add_article(
+            db,
+            1,
+            "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 \u043f\u044f\u0442\u043e\u0435 \u043c\u0430\u044f",
+            "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 \u0443\u043a\u0430\u0437\u0430\u043d\u043d\u0443\u044e \u0434\u0430\u0442\u0443.",
+            "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 \u0443\u043a\u0430\u0437\u0430\u043d\u043d\u0443\u044e \u0434\u0430\u0442\u0443.",
+            datetime(2026, 5, 5, 12, 0, tzinfo=UTC),
+            topic="local",
+            importance_score=5,
+        )
+        db.commit()
+        for query in (
+            "\u043d\u0432\u043e\u043e\u0441\u0442\u0438 5 \u043c\u044f\u0430",
+            "\u041d\u041e\u0412\u0421\u0422\u0418 5 \u041c\u0410\u042f",
+            "yjdjcnb 5 vfz",
+        ):
+            response = client.get("/articles/search", params={"q": query, "period": "all"})
+            assert response.status_code == 200
+            titles = [item["title"] for item in response.json()["items"]]
+            assert "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u0437\u0430 \u043f\u044f\u0442\u043e\u0435 \u043c\u0430\u044f" in titles
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_search_falls_back_to_fuzzy_text_match_when_exact_sql_terms_miss():
+    client, _db = _client_with_data()
+    try:
+        response = client.get(
+            "/articles/search",
+            params={"q": "\u043d\u043e\u0432\u043e\u0441\u0442\u0438 \u0422\u0443\u0430\u043f\u0441\u0441\u0435", "period": "all"},
+        )
+        assert response.status_code == 200
+        titles = [item["title"] for item in response.json()["items"]]
+        assert "\u0412 \u0422\u0443\u0430\u043f\u0441\u0435 \u0432\u044b\u0432\u0435\u0437\u043b\u0438 \u0433\u0440\u0443\u043d\u0442 \u0438 \u043c\u0430\u0437\u0443\u0442" in titles
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_search_tolerates_typos_in_meaningful_query_words():
+    client, db = _client_with_data()
+    try:
+        title = "\u0422\u0440\u0430\u043c\u043f \u0443\u0432\u0438\u0434\u0435\u043b \u0432\u044b\u0433\u043e\u0434\u0443 \u0432 \u043a\u043e\u043d\u0444\u043b\u0438\u043a\u0442\u0435 \u0441 \u0418\u0440\u0430\u043d\u043e\u043c"
+        text = (
+            "\u041f\u043e \u0434\u0430\u043d\u043d\u044b\u043c Yahoo Finance, \u043f\u0440\u0435\u0437\u0438\u0434\u0435\u043d\u0442 \u0421\u0428\u0410 \u0414\u043e\u043d\u0430\u043b\u044c\u0434 \u0422\u0440\u0430\u043c\u043f "
+            "\u0441\u043e\u0431\u0440\u0430\u043b\u0441\u044f \u043d\u0430\u0434\u043e\u043b\u0433\u043e \u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u041e\u0440\u043c\u0443\u0437\u0441\u043a\u0438\u0439 \u043f\u0440\u043e\u043b\u0438\u0432, "
+            "\u0447\u0442\u043e\u0431\u044b \u0432\u044b\u043d\u0443\u0434\u0438\u0442\u044c \u0418\u0440\u0430\u043d \u043e\u0442\u043a\u0430\u0437\u0430\u0442\u044c\u0441\u044f \u043e\u0442 \u044f\u0434\u0435\u0440\u043d\u043e\u0439 \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u044b."
+        )
+        _add_article(db, 1, title, text, text, datetime(2026, 5, 5, 12, 0, tzinfo=UTC), topic="politics", importance_score=60)
+        db.commit()
+        response = client.get(
+            "/articles/search",
+            params={"q": "\u043d\u043e\u0432\u043e\u0441\u0442\u0438 \u0442\u0440\u043c\u0430\u043f \u0438\u0440\u043d\u0430", "period": "all"},
+        )
+        assert response.status_code == 200
+        titles = [item["title"] for item in response.json()["items"]]
+        assert title in titles
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_search_matches_english_game_names_to_russian_aliases():
+    client, db = _client_with_data()
+    try:
+        dota_title = "\u0422\u0443\u0440\u043d\u0438\u0440 \u043f\u043e \u0414\u043e\u0442\u0430 2 \u0441\u043e\u0431\u0440\u0430\u043b \u0444\u0438\u043d\u0430\u043b\u0438\u0441\u0442\u043e\u0432"
+        cs_title = "\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435 \u041a\u04212 \u0438\u0437\u043c\u0435\u043d\u0438\u043b\u043e \u043a\u0430\u0440\u0442\u044b"
+        gta_title = "GTA 6 \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u0430 \u043d\u043e\u0432\u044b\u0439 \u0442\u0440\u0435\u0439\u043b\u0435\u0440"
+        _add_article(db, 1, dota_title, "\u041a\u043e\u043c\u0430\u043d\u0434\u044b \u0441\u044b\u0433\u0440\u0430\u044e\u0442 \u0432 \u0414\u043e\u0442\u0430 2.", "\u041a\u0438\u0431\u0435\u0440\u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u044b\u0439 \u0442\u0443\u0440\u043d\u0438\u0440 \u043f\u043e \u0414\u043e\u0442\u0430 2.", datetime(2026, 5, 5, 12, 0, tzinfo=UTC), topic="games", importance_score=60)
+        _add_article(db, 1, cs_title, "\u0412 \u041a\u04212 \u0432\u044b\u0448\u0435\u043b \u043f\u0430\u0442\u0447.", "\u0412 \u041a\u04212 \u0432\u044b\u0448\u0435\u043b \u043f\u0430\u0442\u0447 \u0434\u043b\u044f \u043a\u0430\u0440\u0442.", datetime(2026, 5, 5, 12, 5, tzinfo=UTC), topic="games", importance_score=60)
+        _add_article(db, 1, gta_title, "\u041d\u043e\u0432\u044b\u0439 \u0440\u043e\u043b\u0438\u043a Grand Theft Auto.", "\u041d\u043e\u0432\u044b\u0439 \u0440\u043e\u043b\u0438\u043a Grand Theft Auto 6.", datetime(2026, 5, 5, 12, 10, tzinfo=UTC), topic="games", importance_score=60)
+        db.commit()
+
+        response = client.get("/articles/search", params={"q": "dota 2", "period": "all"})
+        assert response.status_code == 200
+        assert dota_title in [item["title"] for item in response.json()["items"]]
+
+        response = client.get("/articles/search", params={"q": "counter strike 2", "period": "all"})
+        assert response.status_code == 200
+        assert cs_title in [item["title"] for item in response.json()["items"]]
+
+        response = client.get("/articles/search", params={"q": "\u0433\u0442\u0430 6", "period": "all"})
+        assert response.status_code == 200
+        assert gta_title in [item["title"] for item in response.json()["items"]]
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_interesting_feed_mode_keeps_unusual_news():
     client, db = _client_with_data()
     try:
@@ -508,6 +697,117 @@ def test_search_clusters_duplicate_versions_of_same_story():
         app.dependency_overrides.clear()
 
 
+def test_search_removes_copy_paste_cards_with_different_titles():
+    client, db = _client_with_data()
+    try:
+        body = (
+            "\u041a\u043e\u043c\u043f\u0430\u043d\u0438\u044f PixelNews \u043e\u0431\u044a\u044f\u0432\u0438\u043b\u0430 \u043e \u043d\u043e\u0432\u043e\u043c \u0441\u0435\u0440\u0432\u0438\u0441\u0435 "
+            "\u0434\u043b\u044f \u0431\u044b\u0441\u0442\u0440\u043e\u0439 \u043f\u043e\u0434\u0431\u043e\u0440\u043a\u0438 \u043d\u043e\u0432\u043e\u0441\u0442\u0435\u0439. "
+            "\u0417\u0430\u043f\u0443\u0441\u043a \u0434\u043e\u043b\u0436\u0435\u043d \u0441\u043d\u0438\u0437\u0438\u0442\u044c \u0434\u0443\u0431\u043b\u0438 \u0432 \u043b\u0435\u043d\u0442\u0435."
+        )
+        for index in range(10):
+            _add_article(
+                db,
+                1,
+                f"PixelNews \u0437\u0430\u043f\u0443\u0441\u0442\u0438\u043b \u0441\u0435\u0440\u0432\u0438\u0441 \u043d\u043e\u0432\u043e\u0441\u0442\u0435\u0439 {index}",
+                body,
+                body,
+                datetime.now(tz=UTC),
+                topic="technology",
+                importance_score=70 - index,
+            )
+        db.commit()
+        response = client.get("/articles/search", params={"q": "PixelNews", "period": "all"})
+        assert response.status_code == 200
+        items = [item for item in response.json()["items"] if "PixelNews" in item["title"]]
+        assert len(items) == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_search_removes_same_sports_story_with_shared_paragraphs():
+    client, db = _client_with_data()
+    try:
+        shared = (
+            "\u041f\u0435\u0440\u0432\u044b\u0439 \u043c\u0430\u0442\u0447 \u043c\u0435\u0436\u0434\u0443 \u044d\u0442\u0438\u043c\u0438 \u043a\u043e\u043c\u0430\u043d\u0434\u0430\u043c\u0438 "
+            "\u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043b\u0441\u044f \u0432\u043d\u0438\u0447\u044c\u044e \u0441\u043e \u0441\u0447\u0435\u0442\u043e\u043c 0:0. "
+            "\u0412 \u0441\u0435\u0440\u0438\u0438 \u043f\u0435\u043d\u0430\u043b\u044c\u0442\u0438 \u0438\u0433\u0440\u043e\u043a\u0438 \u0426\u0421\u041a\u0410 "
+            "\u043e\u043a\u0430\u0437\u0430\u043b\u0438\u0441\u044c \u0442\u043e\u0447\u043d\u0435\u0435. "
+            "\u041e\u0441\u043d\u043e\u0432\u043d\u043e\u0435 \u0432\u0440\u0435\u043c\u044f \u0432\u0441\u0442\u0440\u0435\u0447\u0438 "
+            "\u0442\u0430\u043a\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043b\u043e\u0441\u044c \u0432\u043d\u0438\u0447\u044c\u044e \u0441\u043e \u0441\u0447\u0435\u0442\u043e\u043c 0:0."
+        )
+        _add_article(
+            db,
+            1,
+            "\u0413\u043b\u0430\u0432\u043d\u044b\u0439 \u0442\u0440\u0435\u043d\u0435\u0440 \u00ab\u0421\u043f\u0430\u0440\u0442\u0430\u043a\u0430\u00bb \u043f\u043e\u0431\u043b\u0430\u0433\u043e\u0434\u0430\u0440\u0438\u043b \u0431\u043e\u043b\u0435\u043b\u044c\u0449\u0438\u043a\u043e\u0432",
+            "\u041a\u0430\u0440\u043f\u0438\u043d \u043f\u043e\u0431\u043b\u0430\u0433\u043e\u0434\u0430\u0440\u0438\u043b \u0431\u043e\u043b\u0435\u043b\u044c\u0449\u0438\u043a\u043e\u0432 \u0437\u0430 \u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0443.",
+            shared,
+            datetime.now(tz=UTC),
+            topic="sports",
+            importance_score=65,
+        )
+        _add_article(
+            db,
+            1,
+            "\u0424\u0430\u043d\u0430\u0442\u044b \u0426\u0421\u041a\u0410 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043b\u0438 \u043f\u0438\u0440\u043e\u0442\u0435\u0445\u043d\u0438\u043a\u0443 \u043f\u043e\u0441\u043b\u0435 \u0434\u0435\u0440\u0431\u0438 \u0441\u043e \u00ab\u0421\u043f\u0430\u0440\u0442\u0430\u043a\u043e\u043c\u00bb",
+            "\u041d\u0430 \u0442\u0440\u0438\u0431\u0443\u043d\u0435 \u0444\u0430\u043d\u0430\u0442\u043e\u0432 \u0426\u0421\u041a\u0410 \u0437\u0430\u043c\u0435\u0442\u0438\u043b\u0438 \u043f\u0438\u0440\u043e\u0442\u0435\u0445\u043d\u0438\u043a\u0443.",
+            shared,
+            datetime.now(tz=UTC),
+            topic="sports",
+            importance_score=63,
+        )
+        db.commit()
+        response = client.get("/articles/search", params={"q": "\u0421\u043f\u0430\u0440\u0442\u0430\u043a \u0426\u0421\u041a\u0410", "period": "all"})
+        assert response.status_code == 200
+        titles = [item["title"] for item in response.json()["items"]]
+        assert len([title for title in titles if "\u0426\u0421\u041a\u0410" in title or "\u0421\u043f\u0430\u0440\u0442\u0430\u043a" in title]) == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_search_requires_both_team_anchors_in_sports_query():
+    client, db = _client_with_data()
+    try:
+        _add_article(
+            db,
+            1,
+            "\u00ab\u0424\u0435\u043d\u0435\u0440\u0431\u0430\u0445\u0447\u0435\u00bb \u0443\u0432\u043e\u043b\u0438\u043b \u044d\u043a\u0441-\u0442\u0440\u0435\u043d\u0435\u0440\u0430 \u00ab\u0421\u043f\u0430\u0440\u0442\u0430\u043a\u0430\u00bb",
+            "\u041d\u043e\u0432\u043e\u0441\u0442\u044c \u043f\u0440\u043e \u0431\u044b\u0432\u0448\u0435\u0433\u043e \u0442\u0440\u0435\u043d\u0435\u0440\u0430 \u043a\u043b\u0443\u0431\u0430.",
+            "\u0422\u0435\u043a\u0441\u0442 \u043f\u0440\u043e \u0421\u043f\u0430\u0440\u0442\u0430\u043a \u0438 \u0442\u0443\u0440\u0435\u0446\u043a\u0438\u0439 \u043a\u043b\u0443\u0431.",
+            datetime.now(tz=UTC),
+            topic="sports",
+            importance_score=60,
+        )
+        _add_article(
+            db,
+            1,
+            "\u041c\u0430\u0442\u0447 \u00ab\u0421\u043f\u0430\u0440\u0442\u0430\u043a\u00bb \u2014 \u0426\u0421\u041a\u0410 \u0437\u0430\u043a\u043e\u043d\u0447\u0438\u043b\u0441\u044f \u0432\u043d\u0438\u0447\u044c\u044e",
+            "\u0414\u0435\u0440\u0431\u0438 \u043f\u0440\u043e\u0448\u043b\u043e \u0432 \u041c\u043e\u0441\u043a\u0432\u0435.",
+            "\u0421\u043f\u0430\u0440\u0442\u0430\u043a \u0438 \u0426\u0421\u041a\u0410 \u0441\u044b\u0433\u0440\u0430\u043b\u0438 \u043c\u0430\u0442\u0447.",
+            datetime.now(tz=UTC),
+            topic="sports",
+            importance_score=62,
+        )
+        db.commit()
+        response = client.get("/articles/search", params={"q": "\u0421\u043f\u0430\u0440\u0442\u0430\u043a \u0426\u0421\u041a\u0410", "period": "all"})
+        assert response.status_code == 200
+        titles = [item["title"] for item in response.json()["items"]]
+        assert "\u041c\u0430\u0442\u0447 \u00ab\u0421\u043f\u0430\u0440\u0442\u0430\u043a\u00bb \u2014 \u0426\u0421\u041a\u0410 \u0437\u0430\u043a\u043e\u043d\u0447\u0438\u043b\u0441\u044f \u0432\u043d\u0438\u0447\u044c\u044e" in titles
+        assert "\u00ab\u0424\u0435\u043d\u0435\u0440\u0431\u0430\u0445\u0447\u0435\u00bb \u0443\u0432\u043e\u043b\u0438\u043b \u044d\u043a\u0441-\u0442\u0440\u0435\u043d\u0435\u0440\u0430 \u00ab\u0421\u043f\u0430\u0440\u0442\u0430\u043a\u0430\u00bb" not in titles
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_search_with_only_stop_words_does_not_return_random_feed():
+    client, _db = _client_with_data()
+    try:
+        response = client.get("/articles/search", params={"q": "\u043d\u043e\u0432\u043e\u0441\u0442\u0438", "period": "all"})
+        assert response.status_code == 200
+        assert response.json()["items"] == []
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_bullet_points_skip_summary_duplicate_with_extra_tail():
     client, db = _client_with_data()
     try:
@@ -555,7 +855,7 @@ def test_search_does_not_return_random_articles_by_common_words():
     try:
         response = client.get("/articles/search", params={"q": "новости сегодня что", "period": "all"})
         assert response.status_code == 200
-        assert response.json()["total"] >= 1
+        assert response.json()["items"] == []
     finally:
         app.dependency_overrides.clear()
 

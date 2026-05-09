@@ -20,7 +20,7 @@ class ProcessingPipeline:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.classifier = TopicClassifier()
-        self.summarizer = NewsSummarizer(use_llm=True)
+        self.summarizer = NewsSummarizer(use_llm=False)
         self.importance = ImportanceScorer()
         self.media_selector = MediaSelector()
         self.translator = ArticleTranslator()

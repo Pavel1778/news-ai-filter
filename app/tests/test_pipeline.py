@@ -76,6 +76,47 @@ class PipelineTextTest(unittest.TestCase):
         self.assertIn("13,3 тыс. куб. м загрязненного грунта", summary)
         self.assertNotIn("тыс. м загрязненного", summary)
 
+    def test_summary_chooses_important_context_from_body(self):
+        text = (
+            "Трамп увидел выгоду в конфликте с Ираном. "
+            "США заключили сделки с Южной Кореей и Японией. "
+            "По данным Yahoo Finance, президент США Дональд Трамп собрался надолго заблокировать Ормузский пролив, "
+            "надеясь, что это вынудит Иран отказаться от ядерной программы. "
+            "Трамп надеется, что зависимая от экспорта экономика Ирана рухнет раньше, чем рост цен на топливо, "
+            "дефицит поставок и возобновившаяся инфляция нанесут ущерб американским потребителям и союзникам."
+        )
+
+        summary = NewsSummarizer().summarize(text, mode="short")
+
+        self.assertIn("Ормузский пролив", summary)
+        self.assertIn("ядерной программы", summary)
+        self.assertNotIn("1.", summary)
+
+    def test_summary_keeps_event_importance_and_next_step_without_labels(self):
+        text = (
+            "Правительство объявило о запуске новой программы поддержки промышленности. "
+            "Это важно для рынка, потому что компании смогут быстрее заменить импортное оборудование. "
+            "Заявки будут принимать с июня, а первые субсидии планируют выдать осенью."
+        )
+
+        summary = NewsSummarizer().summarize(text, mode="short")
+
+        self.assertIn("запуске новой программы", summary)
+        self.assertIn("компании смогут быстрее", summary)
+        self.assertIn("Заявки будут принимать", summary)
+        self.assertNotIn("Что произошло", summary)
+        self.assertNotIn("Почему это важно", summary)
+        self.assertNotIn("Что будет дальше", summary)
+
+    def test_summary_removes_numbered_dump_format(self):
+        text = "1. Облепиха содержит витамины. 2. Она улучшила показатели печени. 3. Полисахариды нормализуют обмен веществ."
+
+        summary = NewsSummarizer().summarize(text, mode="short")
+
+        self.assertNotIn("1.", summary)
+        self.assertNotIn("2.", summary)
+        self.assertFalse(summary.startswith("."))
+
     def test_cosine_similarity_detects_duplicates(self):
         left = "Central bank kept the key rate unchanged after the meeting"
         right = "The central bank kept key rate unchanged after meeting"

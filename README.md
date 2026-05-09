@@ -18,11 +18,18 @@ The local `.env` uses SQLite by default. PostgreSQL is supported through `DATABA
 Server deployment is documented in [README_DEPLOY.md](README_DEPLOY.md).
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml up -d --build --scale backend=2
 docker compose -f docker-compose.prod.yml logs -f backend
-docker compose -f docker-compose.prod.yml logs -f worker
+docker compose -f docker-compose.prod.yml logs -f article-worker
 docker compose -f docker-compose.prod.yml logs -f scheduler
+docker compose -f docker-compose.prod.yml logs -f feed-cache
 docker compose -f docker-compose.prod.yml logs -f postgres
+```
+
+Production uses PostgreSQL, Redis, nginx, remote feed/user cache services, fanout, one scheduler container for parsing, one article worker, and a background-only AI editor. Scale backend replicas with:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --scale backend=4
 ```
 
 ## Sources
@@ -132,8 +139,46 @@ AI_FILTER_API_KEY=
 AI_FILTER_MODEL=gpt-4o-mini
 ```
 
+## Background AI Editor
+
+For production, keep live requests fast and warm edited posts in the background:
+
+```env
+AI_POST_EDITOR_ENABLED=false
+AI_POST_EDITOR_BACKGROUND_ENABLED=true
+AI_POST_EDITOR_BACKGROUND_BATCH_SIZE=5
+AI_POST_EDITOR_SUMMARY_SIZES=short
+```
+
+Run one batch manually:
+
+```powershell
+py -3 -m app.commands.ai_editor_worker --once --force --limit 5 --summary-sizes short
+```
+
+## 24/7 Parsing
+
+Local service mode can keep collecting posts while the computer is on:
+
+```env
+PARSER_SCHEDULER_ENABLED=true
+PARSER_SCHEDULE_MINUTES=15
+```
+
+Then restart:
+
+```powershell
+.\scripts\start_service_mode.ps1
+```
+
 ## Tests
 
 ```bash
 py -m pytest app/tests
+```
+
+## Load Test
+
+```bash
+py scripts/load_test.py --url http://127.0.0.1:8000 --requests 200 --concurrency 20
 ```

@@ -15,21 +15,26 @@ _BROKEN_LEAD_RE = re.compile(
 def make_theses(text: str, limit: int = 4, exclude_text: str | None = None) -> list[str]:
     lines = [line.strip(" -\u2022\t") for line in text.splitlines() if line.strip()]
     body_lines = lines[1:] if _can_skip_title_line(lines) else lines
-    body = " ".join(body_lines)
+    body = _normalize_numbered_text(" ".join(body_lines))
     sentences = _merge_broken_fragments(split_sentences(body))
     excluded = normalize_for_hash(exclude_text or "")
-    theses: list[str] = []
-    for sentence in sentences:
-        cleaned = sentence.strip()
+    candidates: list[tuple[int, str, float]] = []
+    for index, sentence in enumerate(sentences):
+        cleaned = _strip_numbering(sentence.strip())
         if len(cleaned) < 18 or _looks_broken_fragment(cleaned):
             continue
         if _is_redundant(cleaned, excluded):
             continue
-        theses.append(cleaned[:220])
-        if len(theses) >= limit:
-            break
+        candidates.append((index, cleaned[:220], _sentence_score(cleaned, index)))
+    theses = [
+        sentence
+        for _, sentence, _ in sorted(
+            sorted(candidates, key=lambda item: item[2], reverse=True)[:limit],
+            key=lambda item: item[0],
+        )
+    ]
     if not theses and lines and not excluded:
-        theses.append(lines[0][:220])
+        theses.append(_strip_numbering(lines[0])[:220])
     return theses
 
 
@@ -79,3 +84,39 @@ def _is_redundant(sentence: str, excluded: str) -> bool:
     sentence_overlap = len(sentence_words & excluded_words) / len(sentence_words)
     excluded_overlap = len(sentence_words & excluded_words) / len(excluded_words)
     return sentence_overlap >= 0.72 or excluded_overlap >= 0.82
+
+
+def _normalize_numbered_text(text: str) -> str:
+    return re.sub(r"(?<!\d)\b\d{1,2}\.\s+", " ", text or "")
+
+
+def _strip_numbering(text: str) -> str:
+    return re.sub(r"^(?:\d{1,2}[.)]\s*)+", "", text).lstrip(" .,:;-").strip()
+
+
+def _sentence_score(sentence: str, index: int) -> float:
+    normalized = normalize_for_hash(sentence)
+    words = normalized.split()
+    score = max(0.0, 8.0 - index * 0.35)
+    if re.search(r"\d|%|₽|\$|€", sentence):
+        score += 3.0
+    markers = (
+        "по данным",
+        "сообщил",
+        "заявил",
+        "источник",
+        "причин",
+        "решени",
+        "собира",
+        "надеет",
+        "вынуд",
+        "отказ",
+        "ущерб",
+        "дефицит",
+        "инфляц",
+        "впервые",
+    )
+    score += sum(2.5 for marker in markers if marker in normalized)
+    if len(words) > 12:
+        score += 1.0
+    return score

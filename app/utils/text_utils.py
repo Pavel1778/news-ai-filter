@@ -25,7 +25,7 @@ def normalize_spaces(text: str) -> str:
 
 def normalize_for_hash(text: str) -> str:
     cleaned = strip_urls(text).lower()
-    cleaned = re.sub(r"[^\w\sа-яё-]", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"[^\w\s\u0430-\u044f\u0451-]", " ", cleaned, flags=re.IGNORECASE)
     return normalize_spaces(cleaned)
 
 

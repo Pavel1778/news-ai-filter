@@ -5,13 +5,30 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from difflib import SequenceMatcher
+from functools import lru_cache
 
 from app.models.news import Article
+from app.search.alias_expander import expand_query_aliases, expand_terms
 from app.search.indexing import STOP_WORDS
+from app.search.query_normalizer import normalize_query_text
 from app.utils.text_utils import normalize_for_hash
 
 
-ALLOWED_SHORT_WORDS = {"ai", "ии", "ml", "vr", "ar", "btc", "it"}
+ALLOWED_SHORT_WORDS = {"ai", "ии", "ml", "vr", "ar", "btc", "it", "cs", "кс", "ps"}
+
+STRICT_ENTITY_TERMS = {
+    "\u0446\u0441\u043a\u0430",
+    "\u0441\u043f\u0430\u0440\u0442\u0430\u043a",
+    "\u0437\u0435\u043d\u0438\u0442",
+    "\u0434\u0438\u043d\u0430\u043c\u043e",
+    "\u043a\u0440\u0430\u0441\u043d\u043e\u0434\u0430\u0440",
+    "\u043b\u043e\u043a\u043e\u043c\u043e\u0442\u0438\u0432",
+    "\u0430\u043a\u0440\u043e\u043d",
+    "\u0440\u043e\u0441\u0442\u043e\u0432",
+    "\u0431\u0430\u0440\u0441\u0435\u043b\u043e\u043d\u0430",
+    "\u0440\u0435\u0430\u043b",
+    "\u043f\u0441\u0436",
+}
 
 CONCEPTS: dict[str, set[str]] = {
     "ai": {
@@ -161,7 +178,7 @@ class SearchMatch:
 
 def parse_hybrid_query(q: str | None) -> HybridSearchQuery:
     raw = " ".join((q or "").strip().split())
-    normalized = normalize_for_hash(raw)
+    normalized = normalize_query_text(raw)
     tokens: list[str] = []
     for token in _query_tokens(normalized):
         if token in STOP_WORDS:
@@ -171,7 +188,7 @@ def parse_hybrid_query(q: str | None) -> HybridSearchQuery:
         if token not in tokens:
             tokens.append(token)
     concepts = _concepts_for_text(normalized)
-    expanded = set(tokens)
+    expanded = expand_terms(set(tokens), normalized)
     for concept in concepts:
         expanded.update(_normalized_concept_terms(concept))
     return HybridSearchQuery(raw=raw, normalized=normalized, tokens=tokens[:14], concepts=concepts, expanded_terms=expanded)
@@ -232,6 +249,7 @@ def candidate_terms(query: HybridSearchQuery) -> list[str]:
     if not query.has_signal:
         return []
     terms = set(query.tokens)
+    terms.update(query.expanded_terms)
     for concept in query.concepts:
         terms.update(_query_concept_terms(concept, query))
     for term in list(terms):
@@ -245,7 +263,7 @@ def candidate_terms(query: HybridSearchQuery) -> list[str]:
             if term and term not in STOP_WORDS and (len(term) >= 3 or term in ALLOWED_SHORT_WORDS)
         },
         key=lambda item: (-len(item), item),
-    )[:24]
+    )[:48]
 
 
 def score_article(article: Article, query: HybridSearchQuery) -> SearchMatch | None:
@@ -290,8 +308,10 @@ def score_article(article: Article, query: HybridSearchQuery) -> SearchMatch | N
 
     fuzzy_title = _fuzzy_matches(query.tokens, fields["title"])
     fuzzy_summary = _fuzzy_matches(query.tokens, fields["summary"])
+    fuzzy_text = _fuzzy_matches(query.tokens, fields["clean_text"], max_words=420)
     score += fuzzy_title * 10
     score += fuzzy_summary * 7
+    score += fuzzy_text * 4
 
     concept_score, concept_reason = _concept_score(article, query, fields, full_text)
     score += concept_score
@@ -300,12 +320,16 @@ def score_article(article: Article, query: HybridSearchQuery) -> SearchMatch | N
     if not reason:
         if exact_title or fuzzy_title:
             reason = "Совпадение в заголовке"
+        elif fuzzy_summary:
+            reason = "\u041d\u0430\u0439\u0434\u0435\u043d\u043e \u043f\u043e \u0441\u043c\u044b\u0441\u043b\u0443 \u0437\u0430\u043f\u0440\u043e\u0441\u0430"
         elif concept_reason:
             reason = concept_reason
         elif exact_summary:
             reason = "Найдено по смыслу запроса"
         elif exact_text:
             reason = "Похожая новость по содержанию"
+        elif fuzzy_text:
+            reason = "\u041f\u043e\u0445\u043e\u0436\u0430\u044f \u043d\u043e\u0432\u043e\u0441\u0442\u044c \u043f\u043e \u0441\u043e\u0434\u0435\u0440\u0436\u0430\u043d\u0438\u044e"
         elif exact_topic_source:
             reason = "Совпадение по теме"
 
@@ -319,6 +343,9 @@ def score_article(article: Article, query: HybridSearchQuery) -> SearchMatch | N
 
 
 def _passes_relevance_gate(match: SearchMatch, query: HybridSearchQuery) -> bool:
+    mandatory_terms = _mandatory_query_terms(query)
+    if mandatory_terms and not _article_contains_all_terms(match.article, mandatory_terms):
+        return False
     if query.concepts:
         if not _article_has_query_concept(match.article, query):
             return query.normalized in normalize_for_hash(match.article.title)
@@ -331,6 +358,33 @@ def _passes_relevance_gate(match: SearchMatch, query: HybridSearchQuery) -> bool
         return match.score >= 14
     useful_terms = [token for token in query.tokens if token not in STOP_WORDS]
     return bool(useful_terms) and match.score >= max(32, min(56, len(useful_terms) * 16))
+
+
+def _mandatory_query_terms(query: HybridSearchQuery) -> set[str]:
+    entity_terms = {token for token in query.tokens if token in STRICT_ENTITY_TERMS}
+    return entity_terms if len(entity_terms) >= 2 else set()
+
+
+def _article_contains_all_terms(article: Article, terms: set[str]) -> bool:
+    source_text = ""
+    if article.source:
+        source_text = " ".join(part for part in (article.source.name, article.source.title, article.source.username) if part)
+    text = normalize_for_hash(
+        " ".join(
+            part
+            for part in (
+                article.title,
+                article.summary,
+                article.clean_text,
+                article.keywords,
+                article.entities,
+                source_text,
+            )
+            if part
+        )
+    )
+    words = set(text.split())
+    return all(term in words or (len(term) >= 5 and term in text) for term in terms)
 
 
 def _looks_like_place_query(query: HybridSearchQuery) -> bool:
@@ -361,9 +415,41 @@ def _article_has_query_concept(article: Article, query: HybridSearchQuery) -> bo
         )
     )
     for concept in query.concepts:
+        specific_terms = _query_specific_terms(concept, query)
+        if specific_terms:
+            if _matched_terms(specific_terms, text):
+                return True
+            continue
+        if topic in TOPIC_CONCEPTS.get(concept, set()):
+            return True
         if _matched_terms(_query_concept_terms(concept, query), text):
             return True
     return False
+
+
+def _query_specific_terms(concept: str, query: HybridSearchQuery) -> set[str]:
+    if concept != "games":
+        return set()
+    generic = {
+        "game",
+        "games",
+        "gaming",
+        "игра",
+        "игры",
+        "игровой",
+        "esports",
+        "cybersport",
+        "news",
+        "новости",
+    }
+    terms = set(query.tokens) | expand_query_aliases(query.normalized)
+    return {
+        term
+        for term in terms
+        if term
+        and term not in generic
+        and term not in STOP_WORDS
+    }
 
 
 def _query_concept_terms(concept: str, query: HybridSearchQuery) -> set[str]:
@@ -457,23 +543,112 @@ def _matched_terms(terms: set[str], text: str) -> set[str]:
     return matched
 
 
-def _fuzzy_matches(tokens: list[str], text: str) -> int:
+def _fuzzy_matches(tokens: list[str], text: str, *, max_words: int | None = None) -> int:
     if not tokens or not text:
         return 0
-    words = set(text.split())
+    raw_words = text.split()
+    if max_words:
+        raw_words = raw_words[:max_words]
+    words = set(raw_words)
+    word_forms = set(words)
+    for word in words:
+        stem = _rough_stem(word)
+        if stem:
+            word_forms.add(stem)
     count = 0
     for token in tokens:
-        if len(token) < 5:
+        if len(token) < 4:
             continue
+        compact_token = _collapse_repeated_chars(token)
+        token_forms = {token, compact_token}
         stem = _rough_stem(token)
         if stem and any(word.startswith(stem) for word in words):
             count += 1
             continue
-        if any(SequenceMatcher(None, token, word).ratio() >= 0.86 for word in words if abs(len(word) - len(token)) <= 2):
+        compact_stem = _rough_stem(compact_token)
+        if compact_stem and any(_collapse_repeated_chars(word).startswith(compact_stem) for word in words):
+            count += 1
+            continue
+        fuzzy_candidates = _fuzzy_word_candidates(token, word_forms)
+        if any(_small_fuzzy_token_match(form, word) for form in token_forms for word in fuzzy_candidates):
+            count += 1
+            continue
+        threshold = 0.78 if len(token) <= 5 else 0.84
+        if any(
+            SequenceMatcher(None, form, word).ratio() >= threshold
+            for form in token_forms
+            for word in fuzzy_candidates
+        ):
             count += 1
     return count
 
 
+def _fuzzy_word_candidates(token: str, words: set[str]) -> list[str]:
+    if not token:
+        return []
+    first = token[0]
+    compact = _collapse_repeated_chars(token)
+    compact_first = compact[0] if compact else first
+    candidates = [
+        word
+        for word in words
+        if word
+        and abs(len(word) - len(token)) <= 2
+        and (word[0] == first or word[0] == compact_first)
+    ]
+    if candidates:
+        return candidates[:80]
+    return [word for word in words if word and abs(len(word) - len(token)) <= 1][:40]
+
+
+@lru_cache(maxsize=50000)
+def _collapse_repeated_chars(token: str) -> str:
+    if len(token) < 4:
+        return token
+    compact = [token[0]]
+    for char in token[1:]:
+        if char != compact[-1]:
+            compact.append(char)
+    return "".join(compact)
+
+
+def _small_fuzzy_token_match(left: str, right: str) -> bool:
+    if left == right:
+        return True
+    if abs(len(left) - len(right)) > 2:
+        return False
+    if len(left) == len(right):
+        for index in range(len(left) - 1):
+            if left[:index] + left[index + 1] + left[index] + left[index + 2 :] == right:
+                return True
+    max_distance = 1 if max(len(left), len(right)) <= 5 else 2
+    return _bounded_levenshtein(left, right, max_distance) <= max_distance
+
+
+def _bounded_levenshtein(left: str, right: str, max_distance: int) -> int:
+    if abs(len(left) - len(right)) > max_distance:
+        return max_distance + 1
+    previous = list(range(len(right) + 1))
+    for left_index, left_char in enumerate(left, 1):
+        current = [left_index]
+        best_row = current[0]
+        for right_index, right_char in enumerate(right, 1):
+            cost = 0 if left_char == right_char else 1
+            current.append(
+                min(
+                    previous[right_index] + 1,
+                    current[right_index - 1] + 1,
+                    previous[right_index - 1] + cost,
+                )
+            )
+            best_row = min(best_row, current[-1])
+        if best_row > max_distance:
+            return max_distance + 1
+        previous = current
+    return previous[-1]
+
+
+@lru_cache(maxsize=50000)
 def _rough_stem(token: str) -> str:
     endings = (
         "иями",

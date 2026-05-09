@@ -7,7 +7,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.config import get_settings
 from app.db.base import Base
-from app.models import news, parser, preferences, source, user, user_events  # noqa: F401
+from app.models import news, parser, preferences, recommendations, source, user, user_events  # noqa: F401
 
 
 config = context.config

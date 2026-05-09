@@ -20,12 +20,13 @@ def ai_status() -> dict:
     provider = settings.ai_filter_provider.lower()
     result = {
         "enabled": settings.ai_post_editor_enabled,
+        "background_enabled": settings.ai_post_editor_background_enabled,
         "provider": provider,
         "model": settings.ai_filter_model,
         "ready": False,
         "reason": "disabled",
     }
-    if not settings.ai_post_editor_enabled:
+    if not settings.ai_post_editor_enabled and not settings.ai_post_editor_background_enabled:
         return result
     if provider == "ollama":
         try:

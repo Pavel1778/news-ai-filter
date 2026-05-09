@@ -105,6 +105,18 @@ services:
       - postgres
       - redis
 
+  ai-editor-worker:
+    build: .
+    command: python -m app.commands.ai_editor_worker
+    env_file:
+      - .env.example
+    environment: *app_env
+    volumes: *app_volumes
+    depends_on:
+      - app-a
+      - postgres
+      - redis
+
   postgres:
     image: postgres:16-alpine
     environment:

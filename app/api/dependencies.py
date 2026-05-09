@@ -82,7 +82,7 @@ def article_image_url(article: Article, related: list[Article] | None = None) ->
     if direct:
         return direct
     borrowed = getattr(article, "_fallback_image_url", None)
-    if borrowed:
+    if borrowed and not _looks_like_sticker_url(borrowed):
         return borrowed
     for item in related or []:
         if item.id == article.id:
@@ -94,10 +94,13 @@ def article_image_url(article: Article, related: list[Article] | None = None) ->
 
 
 def direct_article_image_url(article: Article) -> str | None:
-    media_url = media_public_url(selected_media(article))
+    media = selected_media(article)
+    if media and _looks_like_sticker_media(media):
+        media = None
+    media_url = media_public_url(media)
     if media_url:
         return media_url
-    if article.image_url:
+    if article.image_url and not _looks_like_sticker_url(article.image_url):
         return article.image_url
     return None
 
@@ -113,17 +116,25 @@ def serialize_article(
 ) -> dict:
     settings = get_settings()
     media = selected_media(article)
+    if media and _looks_like_sticker_media(media):
+        media = None
     related = cluster_articles or _related_articles(article)
     display_image_url = article_image_url(article, related)
     display_fallback_image_url = None
     fact_check = basic_fact_check(article, related).as_dict()
     bullet_limit = {"short": 2, "medium": 4, "detailed": 6}.get(summary_size, 4)
-    summary_limit = {"short": 220, "medium": 420, "detailed": 760}.get(summary_size, 420)
-    display_raw_text = cleanup_news_text(repair_text(article.raw_text))
-    display_clean_text = cleanup_news_text(repair_text(article.clean_text))
-    raw_display_title = repair_text(article.title)
+    summary_limit = {"short": 360, "medium": 520, "detailed": 820}.get(summary_size, 520)
+    display_raw_text = _strip_visual_noise(cleanup_news_text(repair_text(article.raw_text)))
+    display_clean_text = _strip_visual_noise(cleanup_news_text(repair_text(article.clean_text)))
+    raw_display_title = _strip_visual_noise(repair_text(article.title))
     display_title = _trim_dangling_title_tail(raw_display_title)
-    display_summary = cleanup_news_text(repair_text(article.summary))
+    display_summary = _clean_display_summary(_strip_visual_noise(cleanup_news_text(repair_text(article.summary))))
+    rebuilt_display_summary = NewsSummarizer().summarize_many(
+        [_body_without_repeated_title(display_title, display_clean_text)],
+        mode=summary_size,
+    )
+    if rebuilt_display_summary:
+        display_summary = _clean_display_summary(rebuilt_display_summary)
     if _should_rebuild_summary(display_title, display_summary):
         display_summary = NewsSummarizer().summarize_many(
             [_body_without_repeated_title(display_title, display_clean_text)],
@@ -145,7 +156,7 @@ def serialize_article(
             display_clean_text = translated.clean_text
             display_raw_text = translated.clean_text
             display_language = "ru"
-    display_summary = _remove_repeated_title(display_title, display_summary)
+    display_summary = _clean_display_summary(_remove_repeated_title(display_title, display_summary))
     display_title, display_summary = _repair_dangling_title_boundary(raw_display_title, display_title, display_summary)
     display_summary = _fit_display_text(display_summary, summary_limit)
     bullet_points = make_theses(
@@ -155,21 +166,40 @@ def serialize_article(
     )
     bullet_points = _filter_redundant_bullets(bullet_points, display_title, display_summary)
     ai_editor = None
-    if ai_edit and db is not None:
+    if db is not None:
         from app.ai.post_editor import PostEditorService
 
-        edited = PostEditorService(db).edit(
-            article,
-            title=display_title,
-            summary=display_summary,
-            bullet_points=bullet_points,
-            summary_size=summary_size,
-        )
+        post_editor = PostEditorService(db)
+        edited = post_editor.get_cached_edit(article, summary_size)
+        if edited is None and ai_edit:
+            edited = post_editor.edit(
+                article,
+                title=display_title,
+                summary=display_summary,
+                bullet_points=bullet_points,
+                summary_size=summary_size,
+            )
         if edited:
-            display_title = edited.title
-            display_summary = edited.summary
-            bullet_points = edited.bullet_points
+            display_title = _strip_visual_noise(edited.title)
+            display_summary = _clean_display_summary(_strip_visual_noise(edited.summary))
+            bullet_points = [
+                point
+                for point in (_clean_display_summary(_strip_visual_noise(point)) for point in edited.bullet_points)
+                if point
+            ]
             ai_editor = {"provider": edited.provider, "cached": edited.cached}
+    if _should_rebuild_summary(display_title, display_summary):
+        display_summary = NewsSummarizer().summarize_many(
+            [_body_without_repeated_title(display_title, display_clean_text)],
+            mode=summary_size,
+        )
+        display_summary = _fit_display_text(_clean_display_summary(display_summary), summary_limit)
+        bullet_points = make_theses(
+            display_clean_text,
+            limit=bullet_limit,
+            exclude_text=f"{display_title} {display_summary}",
+        )
+        bullet_points = _filter_redundant_bullets(bullet_points, display_title, display_summary)
     clickbait = clickbait_score(article.title, article.clean_text)
     why_in_feed = "; ".join(
         reason
@@ -181,10 +211,10 @@ def serialize_article(
         "source_id": article.source_id,
         "telegram_message_id": article.telegram_message_id,
         "telegram_channel_id": article.telegram_channel_id,
-        "title": neutralize_title(display_title),
+        "title": neutralize_title(_strip_visual_noise(display_title)),
         "raw_text": display_raw_text,
         "clean_text": display_clean_text,
-        "summary": display_summary,
+        "summary": _strip_visual_noise(display_summary),
         "image_url": display_image_url,
         "fallback_image_url": display_fallback_image_url,
         "language": display_language,
@@ -201,7 +231,7 @@ def serialize_article(
         "dedup_cluster_id": article.dedup_cluster_id,
         "selected_media_id": article.selected_media_id,
         "why_in_feed": why_in_feed,
-        "bullet_points": bullet_points,
+        "bullet_points": [_strip_visual_noise(point) for point in bullet_points if _strip_visual_noise(point)],
         "fact_check": fact_check,
         "clickbait_score": clickbait,
         "is_clickbait": is_clickbait(article.title, article.clean_text),
@@ -237,8 +267,43 @@ def _image_context(article: Article) -> str:
     )
 
 
+def _looks_like_sticker_media(asset: MediaAsset) -> bool:
+    value = " ".join(
+        part
+        for part in (asset.media_kind, asset.original_filename, asset.local_path, asset.mime_type)
+        if part
+    ).lower()
+    return any(marker in value for marker in ("sticker", "emoji", ".tgs", ".webm", ".gif"))
+
+
+def _looks_like_sticker_url(url: str) -> bool:
+    lowered = url.lower().split("?", 1)[0]
+    return any(marker in lowered for marker in ("/sticker", "sticker", "emoji", ".tgs", ".webm", ".gif"))
+
+
+def _strip_visual_noise(text: str | None) -> str:
+    if not text:
+        return ""
+    text = re.sub(
+        "["
+        "\U0001f300-\U0001f5ff"
+        "\U0001f600-\U0001f64f"
+        "\U0001f680-\U0001f6ff"
+        "\U0001f700-\U0001f77f"
+        "\U0001f780-\U0001f7ff"
+        "\U0001f800-\U0001f8ff"
+        "\U0001f900-\U0001f9ff"
+        "\U0001fa00-\U0001faff"
+        "\u2600-\u27bf"
+        "]+",
+        "",
+        text,
+    )
+    return normalize_spaces(text)
+
+
 def _fit_display_text(text: str, max_chars: int) -> str:
-    text = normalize_spaces(text)
+    text = _clean_display_summary(text)
     if len(text) <= max_chars:
         return text
     clipped = text[:max_chars].rsplit(" ", 1)[0].strip(" ,;:-")
@@ -248,6 +313,26 @@ def _fit_display_text(text: str, max_chars: int) -> str:
     if clipped.endswith((".", "!", "?")):
         return clipped
     return f"{clipped}."
+
+
+def _clean_display_summary(text: str) -> str:
+    text = normalize_spaces(text)
+    text = re.sub(r"^(?:\u043d\u043e\u0432\u043e\u0441\u0442\u0438|news)\s*:\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"\b(?:\u0447\u0442\u043e\s+\u043f\u0440\u043e\u0438\u0437\u043e\u0448\u043b\u043e|\u043f\u043e\u0447\u0435\u043c\u0443\s+\u044d\u0442\u043e\s+\u0432\u0430\u0436\u043d\u043e|\u0447\u0442\u043e\s+\u0431\u0443\u0434\u0435\u0442\s+\u0434\u0430\u043b\u044c\u0448\u0435)\b\s*[:\-]?\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(r"(?<!\d)\b\d{1,2}\.\s+", " ", text)
+    text = re.sub(r"^(?:\d{1,2}[.)]\s*)+", "", text).strip()
+    if text.startswith("- "):
+        text = text[2:].strip()
+    text = re.sub(r"\s[-\u2013\u2014]\s+", ". ", text)
+    text = re.sub(r"\s+\.", ". ", text)
+    text = re.sub(r"\.\s*\.", ".", text)
+    text = normalize_spaces(text).strip(" .,:;-")
+    return f"{text}." if text and not text.endswith((".", "!", "?")) else text
 
 
 def _drop_incomplete_tail(text: str) -> str:
@@ -277,10 +362,16 @@ def _should_rebuild_summary(title: str, summary: str) -> bool:
     summary = normalize_spaces(summary)
     if not summary:
         return True
+    if _looks_like_numbered_dump(summary):
+        return True
     if title and summary.startswith(normalize_spaces(title)):
         return True
     words = summary.split()
     return len(words) < 7 or summary.endswith((" на фоне.", " с учетом.", " в рамках."))
+
+
+def _looks_like_numbered_dump(text: str) -> bool:
+    return len(re.findall(r"(?<!\d)\b\d{1,2}\.\s+", text or "")) >= 2
 
 
 def _body_without_repeated_title(title: str, text: str) -> str:

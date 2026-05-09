@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.config import get_settings
+from app.search.query_normalizer import normalize_query_text
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,7 +60,7 @@ _ISO_DATE_RE = re.compile(r"\b(?P<year>20\d{2}|19\d{2})-(?P<month>[01]?\d)-(?P<d
 
 
 def parse_date_range(query: str | None, now: datetime | None = None) -> DateRange | None:
-    text = (query or "").strip().lower()
+    text = normalize_query_text(query)
     if not text:
         return None
     tz = _app_timezone()
