@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -121,6 +122,12 @@ class UserProfileService:
         source_id = str(article.source_id)
         topic = article.topic or "other"
         score = float(article.final_score or 0)
+        if article.published_at:
+            published_at = article.published_at
+            if published_at.tzinfo is None:
+                published_at = published_at.replace(tzinfo=UTC)
+            age_hours = max((datetime.now(tz=UTC) - published_at.astimezone(UTC)).total_seconds() / 3600, 0)
+            score += max(0, 80 - age_hours * 3.0)
 
         if article.id in set(profile.get("hidden_article_ids", [])):
             return -10_000

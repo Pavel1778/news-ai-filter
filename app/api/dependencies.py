@@ -78,6 +78,11 @@ def selected_media(article: Article) -> MediaAsset | None:
 
 
 def article_image_url(article: Article, related: list[Article] | None = None) -> str | None:
+    override = getattr(article, "_display_image_url_override", None)
+    if override:
+        return override
+    if getattr(article, "_suppress_display_image", False):
+        return None
     direct = direct_article_image_url(article)
     if direct:
         return direct
@@ -98,7 +103,7 @@ def direct_article_image_url(article: Article) -> str | None:
     if media and _looks_like_sticker_media(media):
         media = None
     media_url = media_public_url(media)
-    if media_url:
+    if media_url and str(media.mime_type or "").startswith("image/"):
         return media_url
     if article.image_url and not _looks_like_sticker_url(article.image_url):
         return article.image_url
@@ -123,7 +128,7 @@ def serialize_article(
     display_fallback_image_url = None
     fact_check = basic_fact_check(article, related).as_dict()
     bullet_limit = {"short": 2, "medium": 4, "detailed": 6}.get(summary_size, 4)
-    summary_limit = {"short": 360, "medium": 520, "detailed": 820}.get(summary_size, 520)
+    summary_limit = {"short": 420, "medium": 820, "detailed": 1400}.get(summary_size, 820)
     display_raw_text = _strip_visual_noise(cleanup_news_text(repair_text(article.raw_text)))
     display_clean_text = _strip_visual_noise(cleanup_news_text(repair_text(article.clean_text)))
     raw_display_title = _strip_visual_noise(repair_text(article.title))

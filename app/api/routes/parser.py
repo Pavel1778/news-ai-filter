@@ -229,7 +229,9 @@ def _acquire_parser_lock(path: Path, ttl_seconds: int = PARSER_LOCK_TTL_SECONDS)
     if path.exists():
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
-            if now - float(payload.get("created_at", 0)) < ttl_seconds:
+            lock_pid = int(payload.get("pid") or 0)
+            lock_age = now - float(payload.get("created_at", 0))
+            if lock_age < ttl_seconds and (not lock_pid or _pid_is_running(lock_pid)):
                 return False
         except Exception:
             pass
@@ -255,8 +257,18 @@ def _release_parser_lock(path: Path) -> None:
         pass
 
 
+def _pid_is_running(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
 def _expire_stale_parser_runs(db: Session, settings) -> None:
-    cutoff_seconds = max(settings.parser_run_timeout_seconds * 2, PARSER_LOCK_TTL_SECONDS)
+    cutoff_seconds = settings.parser_run_timeout_seconds + 60
     cutoff = datetime.now(tz=UTC).timestamp() - cutoff_seconds
     stale_runs = db.scalars(
         select(ParserRun).where(ParserRun.status == "running").where(ParserRun.finished_at.is_(None))

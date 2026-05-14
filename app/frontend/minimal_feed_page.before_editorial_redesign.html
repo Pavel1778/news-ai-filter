@@ -1,0 +1,3313 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PixelNews</title>
+  <script>
+    (() => {
+      try {
+        if (localStorage.getItem("pixelnews:theme") === "dark") {
+          document.documentElement.dataset.theme = "dark";
+        }
+      } catch (error) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fffdf7;
+      --paper-glass: rgba(255, 253, 247, .88);
+      --ink: #171714;
+      --muted: #747066;
+      --line: #22221f;
+      --soft: #f3efe4;
+      --green: #20735c;
+      --red: #b5483b;
+      --blue: #265f9a;
+      --violet: #6f55a5;
+      --mint: #3d8f7c;
+      --card: #fffefa;
+      --gold: #c89424;
+      --coral: #c9624b;
+      --shadow: 0 18px 42px rgba(24, 24, 22, .16);
+      --button-shadow: 0 10px 20px rgba(24, 24, 22, .14), inset 0 1px 0 rgba(255,255,255,.58);
+      --page-bg:
+        linear-gradient(115deg, rgba(38, 95, 154, .13) 0 1px, transparent 1px 34px),
+        linear-gradient(25deg, rgba(201, 148, 36, .14) 0 1px, transparent 1px 42px),
+        linear-gradient(155deg, rgba(111, 85, 165, .13), transparent 28%),
+        linear-gradient(35deg, #e4f0ec 0%, #fbefd8 38%, #e7edf6 68%, #f4e5dc 100%);
+      --texture: repeating-linear-gradient(90deg, transparent 0 72px, rgba(24, 24, 22, .04) 72px 73px),
+        repeating-linear-gradient(0deg, transparent 0 92px, rgba(24, 24, 22, .035) 92px 93px);
+      --app-bg:
+        linear-gradient(180deg, rgba(255, 253, 247, .96), rgba(255, 253, 247, .98)),
+        var(--paper);
+      --app-accent-bg:
+        linear-gradient(90deg, rgba(38, 95, 154, .08), transparent 28%, rgba(201, 98, 75, .07) 72%, transparent),
+        repeating-linear-gradient(180deg, transparent 0 180px, rgba(201, 148, 36, .08) 180px 182px);
+      --header-bg:
+        linear-gradient(90deg, rgba(38, 95, 154, .10), rgba(255, 253, 247, .94) 32%, rgba(201, 148, 36, .12)),
+        linear-gradient(180deg, rgba(255, 253, 247, .96), rgba(255, 253, 247, .98)),
+        var(--paper);
+      --button-bg: linear-gradient(180deg, rgba(255,255,255,1), rgba(236,242,237,.98));
+      --button-hover: linear-gradient(180deg, #ffffff, #e1eee8);
+      --button-hover-text: #171714;
+      --button-border: rgba(24, 24, 22, .22);
+      --button-radius: 12px;
+      --button-primary: linear-gradient(135deg, #1b1b18, #354236 48%, #214f78);
+      --button-primary-text: #fffdf7;
+      --input-bg: rgba(255, 254, 250, .92);
+      --text-soft: #2f2f2b;
+      --thin-line: rgba(37, 35, 31, .14);
+      --glass-panel: rgba(255, 254, 250, .72);
+      --modal-tint: rgba(24, 24, 22, .16);
+      --card-glow: rgba(255,255,255,.42);
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --paper: #111417;
+      --paper-glass: rgba(17, 20, 23, .88);
+      --ink: #f3efe5;
+      --muted: #b4ad9f;
+      --line: #6f746f;
+      --soft: #20262a;
+      --green: #77d8bb;
+      --red: #ff8f80;
+      --blue: #7bb7ff;
+      --violet: #c2a7ff;
+      --mint: #77d8bb;
+      --card: #171b1f;
+      --gold: #e7b85a;
+      --coral: #f28a6d;
+      --shadow: 0 24px 52px rgba(0, 0, 0, .38);
+      --button-shadow: 0 12px 24px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.14);
+      --page-bg:
+        linear-gradient(115deg, rgba(123, 183, 255, .10) 0 1px, transparent 1px 34px),
+        linear-gradient(25deg, rgba(231, 184, 90, .09) 0 1px, transparent 1px 42px),
+        linear-gradient(155deg, rgba(119, 216, 187, .10), transparent 34%),
+        linear-gradient(35deg, #080a0d 0%, #12181b 34%, #191616 64%, #0e1320 100%);
+      --texture: repeating-linear-gradient(90deg, transparent 0 72px, rgba(168, 178, 166, .018) 72px 73px),
+        repeating-linear-gradient(0deg, transparent 0 92px, rgba(168, 178, 166, .014) 92px 93px);
+      --app-bg:
+        linear-gradient(180deg, rgba(17, 20, 23, .94), rgba(11, 13, 16, .98)),
+        var(--paper);
+      --app-accent-bg:
+        linear-gradient(90deg, rgba(123, 183, 255, .10), transparent 32%, rgba(242, 138, 109, .08) 74%, transparent),
+        repeating-linear-gradient(180deg, transparent 0 180px, rgba(231, 184, 90, .06) 180px 182px);
+      --header-bg:
+        linear-gradient(90deg, rgba(123, 183, 255, .16), rgba(17, 20, 23, .94) 36%, rgba(231, 184, 90, .10)),
+        linear-gradient(180deg, rgba(20, 25, 28, .98), rgba(13, 16, 19, .96)),
+        var(--paper);
+      --button-bg: linear-gradient(180deg, rgba(47, 54, 58, .98), rgba(27, 32, 36, .98));
+      --button-hover: linear-gradient(180deg, rgba(59, 69, 73, 1), rgba(35, 42, 46, 1));
+      --button-hover-text: #f3efe5;
+      --button-border: rgba(224, 230, 218, .20);
+      --button-radius: 12px;
+      --button-primary: linear-gradient(135deg, #2f6da6, #2c6d5c 48%, #7a5f28);
+      --button-primary-text: #fff8ea;
+      --input-bg: rgba(17, 21, 25, .88);
+      --text-soft: #d8d1c5;
+      --thin-line: rgba(168, 178, 166, .13);
+      --glass-panel: rgba(24, 29, 33, .80);
+      --modal-tint: rgba(0, 0, 0, .42);
+      --card-glow: rgba(255,255,255,.07);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    html {
+      background: var(--paper);
+      transition: background-color .45s ease;
+    }
+    body {
+      margin: 0;
+      background: var(--page-bg);
+      background-size: auto, auto, 160% 160%, 180% 180%;
+      background-attachment: fixed;
+      color: var(--ink);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+      animation: pageWash 24s ease-in-out infinite alternate;
+      transition: background .5s ease, color .35s ease;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .45;
+      background: var(--texture);
+      transition: background .5s ease, opacity .35s ease;
+    }
+    button, input, select, textarea {
+      font: inherit;
+      letter-spacing: 0;
+    }
+    button {
+      border: 1px solid var(--button-border);
+      background: var(--button-bg);
+      color: var(--ink);
+      border-radius: var(--button-radius);
+      min-height: 36px;
+      cursor: pointer;
+      box-shadow: var(--button-shadow);
+      position: relative;
+      transition: transform .16s ease, box-shadow .2s ease, background .28s ease, color .28s ease, border-color .28s ease, filter .16s ease;
+    }
+    button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: var(--button-hover);
+      color: var(--button-hover-text);
+      border-color: color-mix(in srgb, var(--blue) 24%, var(--button-border));
+      box-shadow: 0 14px 28px rgba(24, 24, 22, .14), inset 0 1px 0 rgba(255,255,255,.28);
+      filter: saturate(1.06);
+    }
+    button:active:not(:disabled) {
+      transform: translateY(0);
+      box-shadow: 0 6px 14px rgba(24, 24, 22, .12), inset 0 2px 8px rgba(0,0,0,.08);
+    }
+    button.primary {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+      border-color: color-mix(in srgb, var(--blue) 30%, transparent);
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+    }
+    button:disabled {
+      color: var(--muted);
+      cursor: not-allowed;
+      box-shadow: none;
+      opacity: .7;
+    }
+    #apply.is-loading {
+      cursor: progress;
+      filter: saturate(.95);
+    }
+    .app {
+      width: min(100%, 760px);
+      min-height: 100vh;
+      margin: 0 auto;
+      background: var(--app-bg);
+      border-left: 1.5px solid var(--line);
+      border-right: 1.5px solid var(--line);
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      position: relative;
+      isolation: isolate;
+      transition: background .45s ease, border-color .35s ease, box-shadow .35s ease;
+    }
+    .app::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .5;
+      background: var(--app-accent-bg);
+      transition: background .45s ease;
+    }
+    .app.hidden,
+    .onboarding.hidden {
+      display: none;
+    }
+    .onboarding {
+      width: min(100%, 760px);
+      min-height: 100vh;
+      margin: 0 auto;
+      background: var(--paper-glass);
+      border-left: 1.5px solid var(--line);
+      border-right: 1.5px solid var(--line);
+      display: grid;
+      align-items: center;
+      padding: 20px 14px;
+    }
+    .onboarding-card {
+      display: grid;
+      gap: 16px;
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      margin: 0;
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 760;
+      text-transform: uppercase;
+    }
+    .onboarding h1 {
+      margin: 0;
+      font-size: 34px;
+      line-height: 1.05;
+      font-weight: 820;
+    }
+    .onboarding-copy {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.42;
+    }
+    .interest-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .interest-grid button,
+    .preset-buttons button {
+      transition: background .14s ease, color .14s ease;
+    }
+    .interest-grid button.selected {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .onboarding-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    header {
+      border-bottom: 1.5px solid var(--line);
+      padding: 14px 14px 12px;
+      background: var(--header-bg);
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      transition: background .45s ease, border-color .35s ease;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.1;
+      font-weight: 850;
+      position: relative;
+      padding-left: 14px;
+    }
+    h1::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 5px;
+      width: 7px;
+      height: 18px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--blue), var(--gold), var(--coral));
+      animation: brandPulse 4s ease-in-out infinite;
+    }
+    .status {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .top-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      min-width: 0;
+    }
+    .auth-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .auth-actions.hidden {
+      display: none;
+    }
+    .auth-actions button,
+    .auth-user button {
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 780;
+      box-shadow: 0 8px 18px rgba(24, 24, 22, .10);
+    }
+    .auth-user {
+      position: relative;
+      min-width: 0;
+    }
+    .auth-user.hidden {
+      display: none;
+    }
+    .profile-button {
+      width: 36px;
+      height: 36px;
+      min-height: 36px;
+      padding: 0;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--blue), var(--gold), var(--coral));
+      color: #fffdf7;
+      box-shadow: 0 12px 22px rgba(24, 24, 22, .16), inset 0 1px 0 rgba(255,255,255,.30);
+    }
+    .profile-menu {
+      position: absolute;
+      top: calc(100% + 9px);
+      right: 0;
+      width: 174px;
+      display: none;
+      gap: 6px;
+      padding: 8px;
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      background: var(--glass-panel);
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      z-index: 20;
+      animation: panelIn .14s ease both;
+      transition: background .35s ease, border-color .35s ease, box-shadow .35s ease;
+      view-transition-name: none;
+    }
+    .profile-menu.open {
+      display: grid;
+    }
+    .profile-name {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 3px 5px 6px;
+      border-bottom: 1px solid var(--thin-line);
+    }
+    .profile-menu button {
+      width: 100%;
+      min-height: 32px;
+      border-radius: 10px;
+      box-shadow: none;
+      text-align: left;
+      padding: 0 9px;
+      background: transparent;
+      border-color: transparent;
+    }
+    .profile-menu button:hover:not(:disabled) {
+      transform: none;
+      background: color-mix(in srgb, var(--blue) 14%, transparent);
+      color: var(--ink);
+      box-shadow: none;
+    }
+    .profile-menu button.primary {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+      border-color: color-mix(in srgb, var(--blue) 54%, transparent);
+    }
+    .profile-menu button.primary:hover:not(:disabled) {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+      filter: brightness(1.08) saturate(1.05);
+    }
+    .profile-menu button.section-active {
+      background: color-mix(in srgb, var(--blue) 18%, transparent);
+      border-color: color-mix(in srgb, var(--blue) 28%, transparent);
+      color: var(--ink);
+      font-weight: 820;
+    }
+    .profile-menu button.section-active::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 7px;
+      border-radius: 999px;
+      background: var(--blue);
+      vertical-align: middle;
+    }
+    .profile-menu .theme-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      overflow: hidden;
+      view-transition-name: none;
+    }
+    .profile-menu #profile-feed {
+      order: 10;
+    }
+    .profile-menu #profile-recommendations {
+      order: 30;
+    }
+    .profile-menu #profile-fav {
+      order: 50;
+    }
+    .profile-menu #theme-toggle {
+      order: 80;
+    }
+    .profile-menu #logout-button {
+      order: 90;
+    }
+    .theme-toggle-text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .theme-icon-wrap {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--button-primary) 14%, transparent);
+      color: var(--button-primary);
+      position: relative;
+      transition: transform .32s cubic-bezier(.22, .8, .24, 1), background .3s ease, color .3s ease;
+      view-transition-name: none;
+    }
+    .theme-icon-wrap .icon-svg {
+      position: absolute;
+      transition: opacity .28s ease, transform .38s cubic-bezier(.22, .8, .24, 1);
+    }
+    .theme-toggle:hover:not(:disabled) .theme-icon-wrap {
+      transform: rotate(-12deg) scale(1.06);
+      background: color-mix(in srgb, var(--button-primary) 22%, transparent);
+    }
+    .theme-toggle.primary .theme-icon-wrap {
+      transform: rotate(180deg);
+      background: color-mix(in srgb, var(--button-primary-text) 18%, transparent);
+      color: var(--button-primary-text);
+    }
+    .theme-toggle.primary:hover:not(:disabled) .theme-icon-wrap {
+      transform: rotate(168deg) scale(1.06);
+    }
+    .theme-icon-moon {
+      opacity: 1;
+      transform: rotate(0deg) scale(1);
+    }
+    .theme-icon-sun {
+      opacity: 0;
+      transform: rotate(90deg) scale(.55);
+    }
+    .theme-toggle.primary .theme-icon-moon {
+      opacity: 0;
+      transform: rotate(-90deg) scale(.55);
+    }
+    .theme-toggle.primary .theme-icon-sun {
+      opacity: 1;
+      transform: rotate(0deg) scale(1);
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 42px;
+      gap: 8px;
+      position: relative;
+      z-index: 2;
+    }
+    .quick-presets {
+      margin-top: 12px;
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      width: 100%;
+      max-width: 100%;
+      padding: 3px 1px 9px;
+      scrollbar-width: thin;
+      scroll-snap-type: x proximity;
+      position: relative;
+      z-index: 1;
+    }
+    .quick-presets button {
+      flex: 0 0 auto;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      background: var(--button-bg);
+      scroll-snap-align: start;
+      box-shadow: 0 9px 18px rgba(24, 24, 22, .10);
+      position: relative;
+      overflow: hidden;
+    }
+    .quick-presets button::after {
+      display: none;
+    }
+    .quick-presets button:hover::after {
+      display: none;
+    }
+    .quick-presets button.primary {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+      border-color: color-mix(in srgb, var(--blue) 70%, var(--line));
+    }
+    .quick-presets button.primary:hover:not(:disabled) {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+    }
+    .quick-presets button.mode-button {
+      font-weight: 800;
+    }
+    .app.recommendations-active .quick-presets,
+    .app.recommendations-active .feed-strip {
+      display: none;
+    }
+    .feed-strip {
+      margin-top: 9px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-height: 26px;
+    }
+    .preset-pill,
+    .ai-status {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      padding: 4px 9px;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+    .preset-pill.active {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+    }
+    .preset-pill.hidden {
+      display: none;
+    }
+    .preset-pill button {
+      min-height: 18px;
+      width: 18px;
+      margin-left: 6px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: rgba(255,255,255,.18);
+      color: inherit;
+      box-shadow: none;
+      line-height: 1;
+      transform: none;
+      transition: transform .18s ease, background .18s ease;
+    }
+    .preset-pill button:hover {
+      transform: rotate(90deg) scale(1.06);
+      background: rgba(255,255,255,.28);
+      color: inherit;
+      box-shadow: none;
+    }
+    .ai-status.on {
+      color: var(--green);
+    }
+    .ai-status {
+      display: none;
+    }
+    .preset-line {
+      display: grid;
+      grid-template-columns: 1fr 116px;
+      gap: 8px;
+      min-width: 0;
+    }
+    .preset-line input {
+      width: 100%;
+      min-height: 38px;
+      border: 1px solid color-mix(in srgb, var(--line) 30%, transparent);
+      border-radius: 12px;
+      background: var(--input-bg);
+      padding: 0 10px;
+      color: var(--ink);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+      transition: border-color .18s ease, box-shadow .18s ease, background .3s ease, color .3s ease;
+    }
+    .preset-line input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+    }
+    .preset-line button,
+    .icon-button {
+      min-height: 38px;
+      padding: 0 10px;
+    }
+    main {
+      padding: 16px 14px 28px;
+      overflow: hidden;
+    }
+    .feed {
+      display: grid;
+      gap: 16px;
+    }
+    .recommendations-panel {
+      display: none;
+      grid-column: 1 / -1;
+      margin-bottom: 16px;
+      padding: 15px;
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      background:
+        linear-gradient(135deg, color-mix(in srgb, var(--blue) 10%, transparent), color-mix(in srgb, var(--gold) 12%, transparent)),
+        var(--card);
+      box-shadow: 0 14px 34px rgba(24, 24, 22, .10);
+    }
+    .recommendations-panel.open {
+      display: block;
+      animation: cardIn .22s ease both;
+    }
+    .recommendations-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .recommendations-head h2 {
+      margin: 0 0 4px;
+      font-size: 19px;
+    }
+    .recommendations-head p {
+      margin: 0;
+      color: var(--text-soft);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .source-search {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .telegram-connect {
+      display: grid;
+      gap: 8px;
+      margin: 12px 0;
+      padding: 12px;
+      border: 1px solid var(--thin-line);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--soft) 78%, transparent);
+    }
+    .telegram-connect-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .telegram-connect-title {
+      font-weight: 820;
+      font-size: 14px;
+    }
+    .telegram-connect-status {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .telegram-connect-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+    }
+    .telegram-connect-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .telegram-connect.connected .telegram-connect-row,
+    .telegram-connect.connected .telegram-code-row {
+      display: none;
+    }
+    .telegram-connect:not(.connected) #telegram-load-dialogs,
+    .telegram-connect:not(.connected) #telegram-logout {
+      display: none;
+    }
+    .recommendations-panel:not(.telegram-ready) .source-search,
+    .recommendations-panel:not(.telegram-ready) .source-grid,
+    .recommendations-panel:not(.telegram-ready) .recommendations-note {
+      display: none;
+    }
+    .telegram-code-row {
+      display: none;
+      grid-template-columns: minmax(0, 120px) minmax(0, 1fr) auto;
+      gap: 8px;
+    }
+    .telegram-code-row.open {
+      display: grid;
+    }
+    .telegram-connect input {
+      min-width: 0;
+      min-height: 36px;
+    }
+    .telegram-message {
+      min-height: 16px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .source-search input {
+      min-width: 0;
+      flex: 1;
+      min-height: 36px;
+    }
+    .source-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 8px;
+      max-height: 230px;
+      overflow: auto;
+      padding-right: 2px;
+    }
+    .source-card {
+      min-height: 74px;
+      padding: 10px;
+      text-align: left;
+      border-radius: 12px;
+      display: grid;
+      align-content: space-between;
+      gap: 6px;
+      box-shadow: 0 8px 16px rgba(24, 24, 22, .07);
+    }
+    .source-card strong {
+      display: block;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    .source-card span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.25;
+    }
+    .source-card.selected {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+      border-color: transparent;
+    }
+    .source-card.selected span {
+      color: color-mix(in srgb, var(--button-primary-text) 78%, transparent);
+    }
+    .recommendations-note {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .article {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(24, 24, 22, .10);
+      animation: cardIn .24s ease both;
+      transition: transform .18s ease, box-shadow .25s ease, border-color .25s ease, background .35s ease;
+      position: relative;
+      isolation: isolate;
+    }
+    .article::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 5px;
+      z-index: 2;
+      background: linear-gradient(180deg, var(--blue), var(--gold), var(--coral));
+      opacity: .86;
+      transform: scaleY(.42);
+      transform-origin: top;
+      transition: transform .2s ease;
+    }
+    .article:hover {
+      transform: translateY(-3px);
+      border-color: color-mix(in srgb, var(--blue) 40%, var(--line));
+      box-shadow: 0 22px 44px rgba(24, 24, 22, .16);
+    }
+    .article:hover::before {
+      transform: scaleY(1);
+    }
+    .article-image {
+      aspect-ratio: 16 / 9;
+      border-bottom: 1.5px solid var(--line);
+      background: var(--soft);
+      overflow: hidden;
+    }
+    .article-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform .45s ease, filter .45s ease;
+    }
+    .article-image video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background: #050505;
+    }
+    .article:hover .article-image img {
+      transform: scale(1.045);
+      filter: saturate(1.08) contrast(1.03);
+    }
+    .article-image.placeholder {
+      display: grid;
+      place-items: center;
+      background:
+        repeating-linear-gradient(135deg, rgba(38, 95, 154, .15) 0 8px, transparent 8px 20px),
+        linear-gradient(135deg, rgba(201, 148, 36, .25), rgba(61, 143, 124, .17), rgba(111, 85, 165, .13)),
+        var(--soft);
+    }
+    .article-image.placeholder span {
+      border: 1px solid var(--button-border);
+      border-radius: 10px;
+      background: var(--card);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 760;
+      text-transform: uppercase;
+    }
+    .article-body {
+      padding: 15px;
+    }
+    .source-badge {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      margin: 0 0 10px;
+      border: 1px solid color-mix(in srgb, var(--blue) 42%, var(--button-border));
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--blue) 12%, var(--card));
+      color: var(--blue);
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .article h2 {
+      margin: 0 0 10px;
+      font-size: 21px;
+      line-height: 1.24;
+      font-weight: 820;
+      text-wrap: balance;
+    }
+    .theses {
+      margin: 0 0 12px;
+      padding-left: 18px;
+      display: grid;
+      gap: 6px;
+      line-height: 1.38;
+      font-size: 14px;
+    }
+    .description {
+      margin: 0 0 10px;
+      color: var(--text-soft);
+      font-size: 15px;
+      line-height: 1.48;
+    }
+    .chips, .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .chip {
+      border: 1px solid var(--button-border);
+      border-radius: 9px;
+      padding: 4px 8px;
+      font-size: 12px;
+      background: var(--soft);
+      color: var(--ink);
+      max-width: 100%;
+    }
+    .chip.green { color: var(--green); }
+    .chip.red { color: var(--red); }
+    .chip.blue { color: var(--blue); }
+    .meta {
+      margin: 10px 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .ai-note {
+      margin: 10px 0 0;
+      border-left: 3px solid var(--blue);
+      padding-left: 8px;
+      color: #303845;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .reason {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .chips,
+    .meta,
+    .ai-note,
+    .reason {
+      display: none;
+    }
+    .actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid var(--thin-line);
+      padding-top: 8px;
+      gap: 8px;
+      align-items: center;
+    }
+    .actions a {
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 760;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+      white-space: nowrap;
+    }
+    .small-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 5px;
+      min-width: 0;
+    }
+    .small-actions button {
+      min-height: 24px;
+      padding: 0 8px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 6px 12px rgba(24, 24, 22, .08);
+      background: var(--button-bg);
+      color: var(--ink);
+      border-color: var(--button-border);
+    }
+    .empty {
+      border: 1.5px dashed var(--line);
+      border-radius: 8px;
+      padding: 18px;
+      color: var(--muted);
+      background: var(--card);
+      line-height: 1.4;
+      grid-column: 1 / -1;
+      width: 100%;
+    }
+    footer { display: none; }
+    .panel {
+      position: fixed;
+      inset: 0;
+      display: none;
+      z-index: 10;
+      background: var(--modal-tint);
+    }
+    .auth-modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      z-index: 12;
+      padding: 18px;
+      background:
+        linear-gradient(135deg, rgba(38, 95, 154, .20), rgba(201, 148, 36, .18)),
+        rgba(24, 24, 22, .24);
+      backdrop-filter: blur(7px);
+    }
+    .auth-modal.open {
+      display: grid;
+    }
+    .auth-card {
+      width: min(100%, 430px);
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      background:
+        linear-gradient(145deg, var(--card-glow), transparent 46%),
+        var(--paper);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      animation: authPop .2s ease both;
+      position: relative;
+      overflow: hidden;
+    }
+    .auth-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 5px;
+      background: linear-gradient(90deg, var(--blue), var(--gold), var(--coral), var(--mint));
+    }
+    .auth-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 4px 0 12px;
+    }
+    .auth-head h2 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.05;
+    }
+    .auth-subtitle {
+      display: none;
+    }
+    .auth-tabs {
+      display: none;
+    }
+    .auth-tabs button {
+      min-height: 36px;
+      border-radius: 12px;
+      font-weight: 800;
+    }
+    .auth-form {
+      display: grid;
+      gap: 10px;
+    }
+    .auth-form input {
+      width: 100%;
+      border: 1px solid color-mix(in srgb, var(--line) 30%, transparent);
+      border-radius: 12px;
+      min-height: 40px;
+      padding: 0 10px;
+      background: var(--input-bg);
+      color: var(--ink);
+      transition: background .3s ease, color .3s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .password-field {
+      position: relative;
+      display: grid;
+    }
+    .password-field input {
+      padding-right: 46px;
+    }
+    .password-toggle {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      min-height: 28px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--muted);
+      box-shadow: none;
+      transition: background .24s ease, color .24s ease, transform .24s ease;
+    }
+    .password-toggle:hover:not(:disabled) {
+      transform: translateY(-50%) scale(1.05);
+      box-shadow: none;
+      color: var(--ink);
+      background: color-mix(in srgb, var(--blue) 12%, transparent);
+    }
+    .icon-svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+    .password-toggle .eye-off-icon {
+      display: none;
+    }
+    .password-toggle.is-visible .eye-icon {
+      display: none;
+    }
+    .password-toggle.is-visible .eye-off-icon {
+      display: block;
+    }
+    .captcha-row {
+      display: grid;
+      grid-template-columns: 1fr 120px;
+      gap: 8px;
+      align-items: end;
+    }
+    .captcha-row.external {
+      grid-template-columns: 1fr;
+    }
+    .captcha-box {
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      min-height: 40px;
+      display: grid;
+      place-items: center;
+      background:
+        repeating-linear-gradient(135deg, rgba(38,95,154,.12) 0 7px, transparent 7px 16px),
+        var(--soft);
+      font-weight: 900;
+      font-size: 18px;
+    }
+    .captcha-row.external .captcha-box {
+      min-height: 72px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      font-weight: 500;
+      place-items: start;
+    }
+    .captcha-row.external label span {
+      display: none;
+    }
+    .captcha-row.external.fallback {
+      grid-template-columns: 1fr 120px;
+    }
+    .captcha-row.external.fallback label span {
+      display: block;
+    }
+    .captcha-row.external.fallback .captcha-box {
+      min-height: 40px;
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      background:
+        repeating-linear-gradient(135deg, rgba(38,95,154,.12) 0 7px, transparent 7px 16px),
+        var(--soft);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 18px;
+    }
+    .captcha-answer.hidden {
+      display: none;
+    }
+    .auth-message {
+      min-height: 18px;
+      color: var(--red);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .auth-message.ok {
+      color: var(--green);
+    }
+    .auth-switch {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+    .auth-switch button {
+      border: 0;
+      min-height: 24px;
+      padding: 0 2px;
+      background: transparent;
+      box-shadow: none;
+      color: var(--blue);
+      font-weight: 850;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .auth-switch button:hover:not(:disabled) {
+      transform: none;
+      background: transparent;
+      color: var(--blue);
+      box-shadow: none;
+    }
+    .panel.open { display: block; }
+    .panel-card {
+      width: min(100% - 28px, 520px);
+      margin: 20px auto;
+      background: var(--glass-panel);
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      max-height: calc(100vh - 40px);
+      overflow: auto;
+      box-shadow: var(--shadow);
+      animation: panelIn .18s ease both;
+      backdrop-filter: blur(14px);
+      transition: background .35s ease, border-color .35s ease, box-shadow .35s ease;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .panel h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .grid {
+      display: grid;
+      gap: 9px;
+    }
+    .grid.two {
+      grid-template-columns: 1fr 1fr;
+    }
+    select, textarea {
+      width: 100%;
+      border: 1px solid color-mix(in srgb, var(--line) 30%, transparent);
+      border-radius: 12px;
+      background: var(--input-bg);
+      color: var(--ink);
+      padding: 9px 10px;
+      transition: background .3s ease, color .3s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    textarea {
+      min-height: 86px;
+      resize: vertical;
+      line-height: 1.35;
+    }
+    .post-limit-label {
+      align-content: start;
+    }
+    .post-limit-control {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr) 38px;
+      gap: 6px;
+      padding: 5px;
+      border: 1px solid color-mix(in srgb, var(--blue) 24%, var(--line));
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--input-bg) 86%, var(--blue) 8%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px rgba(24, 24, 22, .08);
+    }
+    .post-limit-control button {
+      min-height: 34px;
+      padding: 0;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: 850;
+      box-shadow: none;
+    }
+    .post-limit-control input {
+      min-width: 0;
+      height: 34px;
+      border: 0;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--card) 82%, transparent);
+      color: var(--ink);
+      text-align: center;
+      font-size: 16px;
+      font-weight: 850;
+      outline: none;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 34%, transparent);
+    }
+    .post-limit-control input:focus {
+      box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--blue) 62%, transparent);
+    }
+    .post-limit-presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-top: 5px;
+    }
+    .post-limit-presets button {
+      min-height: 28px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 12px;
+      box-shadow: none;
+    }
+    .post-limit-presets button.active {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+      border-color: color-mix(in srgb, var(--blue) 58%, var(--button-border));
+    }
+    label {
+      display: grid;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    label span {
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .preset-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 10px;
+      border: 1.5px solid var(--thin-line);
+      border-radius: 8px;
+      background: var(--glass-panel);
+    }
+    .preset-buttons button {
+      text-align: left;
+      padding: 8px 10px;
+      min-height: 44px;
+      border-radius: 12px;
+    }
+    .panel-section {
+      display: grid;
+      gap: 7px;
+    }
+    .panel-section-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .ai-control,
+    .ai-control-grid,
+    #ai-edit,
+    #ai-mode-label {
+      display: none;
+    }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(12px) scale(.985); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes authPop {
+      from { opacity: 0; transform: translateY(14px) scale(.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes pageWash {
+      from { background-position: 0 0, 0 0, 0% 0%, 0% 50%; }
+      to { background-position: 0 0, 0 0, 100% 80%, 100% 50%; }
+    }
+    @keyframes brandPulse {
+      0%, 100% { transform: scaleY(.86); }
+      50% { transform: scaleY(1.1); }
+    }
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation-duration: .58s;
+      animation-timing-function: cubic-bezier(.22, .8, .24, 1);
+    }
+    html[data-theme-switching]::view-transition-old(root) {
+      animation-name: themeFadeOut;
+    }
+    html[data-theme-switching]::view-transition-new(root) {
+      animation-name: themeReveal;
+    }
+    @keyframes themeFadeOut {
+      from { opacity: 1; filter: saturate(1); }
+      to { opacity: .18; filter: saturate(.8) blur(1px); }
+    }
+    @keyframes themeReveal {
+      from {
+        opacity: .35;
+        clip-path: circle(0 at var(--theme-x, 92%) var(--theme-y, 8%));
+        filter: saturate(.72) brightness(.92);
+      }
+      to {
+        opacity: 1;
+        clip-path: circle(145% at var(--theme-x, 92%) var(--theme-y, 8%));
+        filter: saturate(1) brightness(1);
+      }
+    }
+    @media (min-width: 700px) and (max-width: 979px) {
+      .article.has-image {
+        display: grid;
+        grid-template-columns: minmax(240px, 42%) 1fr;
+      }
+      .article.has-image .article-image {
+        height: 100%;
+        aspect-ratio: auto;
+        border-bottom: 0;
+        border-right: 1.5px solid var(--line);
+      }
+      .article.has-image .article-body {
+        min-width: 0;
+      }
+    }
+    @media (max-width: 520px) {
+      .actions {
+        align-items: flex-start;
+      }
+      .small-actions {
+        justify-content: flex-end;
+      }
+      .small-actions button {
+        min-height: 24px;
+      }
+      .quick-presets {
+        margin-top: 10px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+      }
+    }
+    .debug {
+      margin-top: 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .debug-item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 12px;
+      line-height: 1.35;
+      background: var(--card);
+    }
+    @media (min-width: 980px) {
+      .app,
+      .onboarding,
+      footer {
+        width: min(100% - 44px, 1180px);
+      }
+      .app {
+        margin: 0 auto;
+      }
+      header {
+        padding: 18px 20px 14px;
+      }
+      .top {
+        margin-bottom: 12px;
+      }
+      h1 {
+        font-size: 30px;
+      }
+      h1::before {
+        top: 6px;
+        height: 23px;
+      }
+      .controls {
+        grid-template-columns: minmax(0, 1fr) 48px;
+      }
+      .preset-line {
+        grid-template-columns: minmax(0, 1fr) 132px;
+      }
+      main {
+        padding: 22px 20px 34px;
+      }
+      .feed {
+        display: block;
+        column-count: 2;
+        column-gap: 18px;
+      }
+      @media (min-width: 1180px) {
+        .feed {
+          column-count: 3;
+        }
+      }
+      .article {
+        display: inline-block;
+        width: 100%;
+        margin: 0 0 18px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .article.has-image .article-image {
+        border-right: 0;
+        border-bottom: 1.5px solid var(--line);
+      }
+      .article-body {
+        padding: 16px 17px;
+      }
+      .article h2 {
+        font-size: 20px;
+      }
+      .actions {
+        align-items: flex-start;
+      }
+      .small-actions {
+        justify-content: flex-end;
+      }
+      .description {
+        font-size: 14px;
+      }
+      .theses {
+        font-size: 13px;
+      }
+      .panel {
+        display: block;
+        pointer-events: none;
+        background: transparent;
+      }
+      .panel:not(.open) .panel-card {
+        transform: translateX(430px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .panel-card {
+        pointer-events: auto;
+        width: 330px;
+        margin: 20px 14px 20px auto;
+        transition: transform .18s ease;
+        opacity: 1;
+        visibility: visible;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section class="onboarding hidden" id="onboarding">
+    <div class="onboarding-card">
+      <p class="eyebrow">Самое важное</p>
+      <h1>Что вам интересно?</h1>
+      <p class="onboarding-copy">Выберите темы, и PixelNews соберет ленту из подходящих СМИ и RSS-источников.</p>
+      <div class="interest-grid" id="interest-grid"></div>
+      <div class="onboarding-actions">
+        <button id="start-feed" class="primary">Показать ленту</button>
+        <button id="skip-onboarding">Пропустить</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="app" id="app">
+    <header>
+      <div class="top">
+        <h1>PixelNews</h1>
+        <div class="top-right">
+          <span class="status" id="status"></span>
+          <div class="auth-actions" id="auth-actions">
+            <button id="login-open">Вход</button>
+            <button id="register-open" class="primary">Регистрация</button>
+          </div>
+          <div class="auth-user hidden" id="auth-user">
+            <button id="profile-button" class="profile-button" title="Профиль">P</button>
+            <div class="profile-menu" id="profile-menu">
+              <div class="profile-name" id="auth-user-name"></div>
+              <button id="profile-feed" type="button">Лента</button>
+              <button id="profile-recommendations" type="button">Рекомендации</button>
+              <button id="profile-fav" type="button">Избранное</button>
+              <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Включить темную тему" title="Включить темную тему">
+                <span class="theme-toggle-text">Темная тема</span>
+                <span class="theme-icon-wrap" aria-hidden="true">
+                  <svg class="icon-svg theme-icon-moon" viewBox="0 0 24 24">
+                    <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8Z"></path>
+                  </svg>
+                  <svg class="icon-svg theme-icon-sun" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+                  </svg>
+                </span>
+              </button>
+              <button id="logout-button" type="button">Выйти</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="preset-line">
+          <input id="instruction" type="search" placeholder="Поиск: тема, компания, игра, событие">
+          <button id="apply" class="primary">Найти</button>
+        </div>
+        <button id="settings" class="icon-button" title="Настройки">⚙</button>
+      </div>
+      <div class="quick-presets" id="quick-presets"></div>
+      <div class="feed-strip">
+        <span class="preset-pill" id="active-preset">Все новости</span>
+        <span class="ai-status" id="ai-status">AI редактор: выкл</span>
+      </div>
+    </header>
+    <main>
+      <section class="recommendations-panel" id="recommendations-panel">
+        <div class="recommendations-head">
+          <div>
+            <h2>Рекомендации</h2>
+            <p id="recommendations-copy">Выберите источники, и здесь будет персональная лента. Обычная лента останется просто новостями.</p>
+          </div>
+          <button id="recommendations-refresh" type="button">Обновить</button>
+        </div>
+        <div class="telegram-connect" id="telegram-connect">
+          <div class="telegram-connect-head">
+            <div>
+              <div class="telegram-connect-title">Telegram аккаунт</div>
+              <div class="telegram-connect-status" id="telegram-status">Подключите аккаунт, чтобы увидеть свои паблики.</div>
+            </div>
+            <div class="telegram-connect-actions">
+              <button id="telegram-load-dialogs" type="button">Мои паблики</button>
+              <button id="telegram-logout" type="button">Выйти из Telegram</button>
+            </div>
+          </div>
+          <div class="telegram-connect-row">
+            <input id="telegram-phone" type="tel" placeholder="+7...">
+            <button id="telegram-start" type="button">Получить код</button>
+          </div>
+          <div class="telegram-code-row" id="telegram-code-row">
+            <input id="telegram-code" type="text" inputmode="numeric" placeholder="Код">
+            <input id="telegram-password" type="password" placeholder="Пароль 2FA, если есть">
+            <button id="telegram-confirm" type="button">Подключить</button>
+          </div>
+          <div class="telegram-message" id="telegram-message"></div>
+        </div>
+        <div class="source-search">
+          <input id="source-search" type="search" placeholder="Найти свой Telegram-паблик">
+          <button id="source-search-button" type="button">Найти</button>
+        </div>
+        <div class="source-grid" id="source-grid"></div>
+        <p class="recommendations-note" id="recommendations-note"></p>
+      </section>
+      <section class="feed" id="feed"></section>
+    </main>
+  </div>
+
+  <section class="panel" id="panel">
+    <div class="panel-card">
+      <div class="panel-head">
+        <h2>Пресеты</h2>
+        <button id="close-panel" class="icon-button">×</button>
+      </div>
+      <div class="grid">
+        <div class="panel-section">
+          <p class="panel-section-title">Темы и пресеты</p>
+          <div class="preset-buttons" id="preset-buttons"></div>
+        </div>
+        <div class="grid two">
+          <label><span>Тема</span>
+            <select id="topic">
+              <option value="">Все</option>
+              <option value="ai">ИИ</option>
+              <option value="technology">Technology</option>
+              <option value="startups">Startups</option>
+              <option value="business">Business</option>
+              <option value="politics">Politics</option>
+              <option value="science">Science</option>
+              <option value="food">Food</option>
+              <option value="culture">Culture</option>
+              <option value="crypto">Crypto</option>
+              <option value="games">Games</option>
+              <option value="sports">Sports</option>
+              <option value="world">World</option>
+              <option value="local">Local</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label><span>Дата</span>
+            <select id="period">
+              <option value="today">Сегодня</option>
+              <option value="yesterday">Вчера</option>
+              <option value="day_before_yesterday">Позавчера</option>
+              <option value="last_24h" selected>24h</option>
+              <option value="last_7d">7d</option>
+              <option value="all">All</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid two">
+          <label><span>Объем</span>
+            <select id="summary-size">
+              <option value="short" selected>Коротко</option>
+              <option value="medium">Средне</option>
+              <option value="detailed">Подробно</option>
+            </select>
+          </label>
+          <label class="post-limit-label"><span>Количество постов</span>
+            <div class="post-limit-control">
+              <button id="post-limit-minus" type="button" aria-label="Меньше постов">−</button>
+              <input id="post-limit" type="text" inputmode="numeric" value="60" aria-label="Количество постов">
+              <button id="post-limit-plus" type="button" aria-label="Больше постов">+</button>
+            </div>
+            <div class="post-limit-presets" aria-label="Быстрый выбор количества постов">
+              <button type="button" data-post-limit="20">20</button>
+              <button type="button" data-post-limit="40">40</button>
+              <button type="button" data-post-limit="60">60</button>
+              <button type="button" data-post-limit="100">100</button>
+            </div>
+          </label>
+        </div>
+        <div class="grid two ai-control-grid">
+          <label class="ai-control"><span>AI редактор</span>
+            <button id="ai-edit">Выключен</button>
+          </label>
+          <label class="ai-control" id="ai-mode-label"><span>Режим</span>
+            <button disabled>Ollama</button>
+          </label>
+        </div>
+        <div class="debug" id="debug"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="auth-modal" id="auth-modal">
+    <div class="auth-card">
+      <div class="auth-head">
+        <div>
+          <h2 id="auth-title">Вход</h2>
+          <p class="auth-subtitle" id="auth-subtitle">Если аккаунта еще нет, зарегистрируйтесь за пару шагов.</p>
+        </div>
+        <button id="auth-close" class="icon-button">×</button>
+      </div>
+      <div class="auth-tabs">
+        <button id="auth-tab-login" class="primary">Вход</button>
+        <button id="auth-tab-register">Регистрация</button>
+      </div>
+      <form class="auth-form" id="auth-form">
+        <label><span>Почта</span>
+          <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        </label>
+        <label><span>Пароль</span>
+          <div class="password-field">
+            <input id="auth-password" type="password" autocomplete="current-password" placeholder="Минимум 8 символов" required>
+            <button class="password-toggle" type="button" data-password-toggle="auth-password" title="Показать пароль" aria-label="Показать пароль">
+              <svg class="icon-svg eye-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg class="icon-svg eye-off-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 3l18 18"></path>
+                <path d="M10.6 10.6a3 3 0 0 0 3.8 3.8"></path>
+                <path d="M9.9 5.3A10.5 10.5 0 0 1 12 5c6.5 0 10 7 10 7a17.8 17.8 0 0 1-3.1 4.2"></path>
+                <path d="M6.1 6.7C3.4 8.6 2 12 2 12s3.5 7 10 7c1.3 0 2.5-.3 3.6-.8"></path>
+              </svg>
+            </button>
+          </div>
+        </label>
+        <label id="auth-repeat-wrap"><span>Повторите пароль</span>
+          <div class="password-field">
+            <input id="auth-password-repeat" type="password" autocomplete="new-password" placeholder="Еще раз пароль">
+            <button class="password-toggle" type="button" data-password-toggle="auth-password-repeat" title="Показать пароль" aria-label="Показать пароль">
+              <svg class="icon-svg eye-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg class="icon-svg eye-off-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 3l18 18"></path>
+                <path d="M10.6 10.6a3 3 0 0 0 3.8 3.8"></path>
+                <path d="M9.9 5.3A10.5 10.5 0 0 1 12 5c6.5 0 10 7 10 7a17.8 17.8 0 0 1-3.1 4.2"></path>
+                <path d="M6.1 6.7C3.4 8.6 2 12 2 12s3.5 7 10 7c1.3 0 2.5-.3 3.6-.8"></path>
+              </svg>
+            </button>
+          </div>
+        </label>
+        <div class="captcha-row" id="captcha-wrap">
+          <label><span>Капча</span>
+            <div class="captcha-box" id="captcha-question">...</div>
+          </label>
+          <label class="captcha-answer" id="captcha-answer-wrap"><span>Ответ</span>
+            <input id="captcha-answer" inputmode="numeric" autocomplete="off" placeholder="число">
+          </label>
+        </div>
+        <div class="auth-message" id="auth-message"></div>
+        <button id="auth-submit" class="primary" type="submit">Войти</button>
+        <p class="auth-switch" id="auth-switch">Нет аккаунта? <button type="button" id="auth-switch-button">Зарегистрируйтесь</button></p>
+      </form>
+    </div>
+  </section>
+
+  <script>
+    const feed = document.querySelector("#feed");
+    const appEl = document.querySelector("#app");
+    const onboardingEl = document.querySelector("#onboarding");
+    const interestGridEl = document.querySelector("#interest-grid");
+    const startFeedEl = document.querySelector("#start-feed");
+    const skipOnboardingEl = document.querySelector("#skip-onboarding");
+    const statusEl = document.querySelector("#status");
+    const instructionEl = document.querySelector("#instruction");
+    const instructionPanelEl = document.querySelector("#instruction-panel");
+    const applyEl = document.querySelector("#apply");
+    const settingsEl = document.querySelector("#settings");
+    const panelEl = document.querySelector("#panel");
+    const closePanelEl = document.querySelector("#close-panel");
+    const topicEl = document.querySelector("#topic");
+    const periodEl = document.querySelector("#period");
+    const summarySizeEl = document.querySelector("#summary-size");
+    const postLimitEl = document.querySelector("#post-limit");
+    const postLimitMinusEl = document.querySelector("#post-limit-minus");
+    const postLimitPlusEl = document.querySelector("#post-limit-plus");
+    const clickbaitEl = document.querySelector("#clickbait");
+    const importantEl = document.querySelector("#important");
+    const runEl = document.querySelector("#run");
+    const debugEl = document.querySelector("#debug");
+    const tabFeedEl = document.querySelector("#tab-feed");
+    const tabRecommendationsEl = document.querySelector("#tab-recommendations");
+    const tabFavEl = document.querySelector("#tab-fav");
+    const recommendationsPanelEl = document.querySelector("#recommendations-panel");
+    const recommendationsCopyEl = document.querySelector("#recommendations-copy");
+    const recommendationsNoteEl = document.querySelector("#recommendations-note");
+    const recommendationsRefreshEl = document.querySelector("#recommendations-refresh");
+    const telegramConnectEl = document.querySelector("#telegram-connect");
+    const telegramStatusEl = document.querySelector("#telegram-status");
+    const telegramPhoneEl = document.querySelector("#telegram-phone");
+    const telegramStartEl = document.querySelector("#telegram-start");
+    const telegramCodeRowEl = document.querySelector("#telegram-code-row");
+    const telegramCodeEl = document.querySelector("#telegram-code");
+    const telegramPasswordEl = document.querySelector("#telegram-password");
+    const telegramConfirmEl = document.querySelector("#telegram-confirm");
+    const telegramLoadDialogsEl = document.querySelector("#telegram-load-dialogs");
+    const telegramLogoutEl = document.querySelector("#telegram-logout");
+    const telegramMessageEl = document.querySelector("#telegram-message");
+    const sourceSearchEl = document.querySelector("#source-search");
+    const sourceSearchButtonEl = document.querySelector("#source-search-button");
+    const sourceGridEl = document.querySelector("#source-grid");
+    const presetButtonsEl = document.querySelector("#preset-buttons");
+    const quickPresetsEl = document.querySelector("#quick-presets");
+    const activePresetEl = document.querySelector("#active-preset");
+    const aiStatusEl = document.querySelector("#ai-status");
+    const aiEditEl = document.querySelector("#ai-edit");
+    const authActionsEl = document.querySelector("#auth-actions");
+    const authUserEl = document.querySelector("#auth-user");
+    const authUserNameEl = document.querySelector("#auth-user-name");
+    const loginOpenEl = document.querySelector("#login-open");
+    const registerOpenEl = document.querySelector("#register-open");
+    const profileButtonEl = document.querySelector("#profile-button");
+    const profileMenuEl = document.querySelector("#profile-menu");
+    const profileFeedEl = document.querySelector("#profile-feed");
+    const profileRecommendationsEl = document.querySelector("#profile-recommendations");
+    const profileFavEl = document.querySelector("#profile-fav");
+    const themeToggleEl = document.querySelector("#theme-toggle");
+    const logoutButtonEl = document.querySelector("#logout-button");
+    const authModalEl = document.querySelector("#auth-modal");
+    const authCloseEl = document.querySelector("#auth-close");
+    const authTitleEl = document.querySelector("#auth-title");
+    const authSubtitleEl = document.querySelector("#auth-subtitle");
+    const authTabLoginEl = document.querySelector("#auth-tab-login");
+    const authTabRegisterEl = document.querySelector("#auth-tab-register");
+    const authFormEl = document.querySelector("#auth-form");
+    const authEmailEl = document.querySelector("#auth-email");
+    const authPasswordEl = document.querySelector("#auth-password");
+    const authPasswordRepeatEl = document.querySelector("#auth-password-repeat");
+    const authRepeatWrapEl = document.querySelector("#auth-repeat-wrap");
+    const captchaWrapEl = document.querySelector("#captcha-wrap");
+    const captchaQuestionEl = document.querySelector("#captcha-question");
+    const captchaAnswerWrapEl = document.querySelector("#captcha-answer-wrap");
+    const captchaAnswerEl = document.querySelector("#captcha-answer");
+    const authMessageEl = document.querySelector("#auth-message");
+    const authSubmitEl = document.querySelector("#auth-submit");
+    const authSwitchEl = document.querySelector("#auth-switch");
+    const authSwitchButtonEl = document.querySelector("#auth-switch-button");
+    let articles = [];
+    let recommendationSources = [];
+    let recommendationSelectedSources = new Set();
+    let favorites = JSON.parse(localStorage.getItem("pixelnews:favorites") || "[]");
+    let hiddenLocal = new Set();
+    let profile = {};
+    let presets = [];
+    let selectedPreset = localStorage.getItem("pixelnews:preset") || "";
+    let activeSearch = localStorage.getItem("pixelnews:search") || "";
+    let feedMode = localStorage.getItem("pixelnews:feedMode") || "all";
+    if (localStorage.getItem("pixelnews:quickModesMigrated") !== "true") {
+      selectedPreset = "";
+      localStorage.removeItem("pixelnews:preset");
+      localStorage.setItem("pixelnews:quickModesMigrated", "true");
+    }
+    if (selectedPreset && activeSearch) {
+      activeSearch = "";
+      localStorage.removeItem("pixelnews:search");
+    }
+    let onboardingSelection = new Set();
+    let onlyImportant = false;
+    let removeClickbait = true;
+    let aiEditEnabled = false;
+    let aiBackendStatus = null;
+    let autoRefreshInFlight = false;
+    let activeTab = "feed";
+    let authMode = "login";
+    let authToken = localStorage.getItem("pixelnews:authToken") || "";
+    let currentUser = null;
+    let captchaId = "";
+    let captchaProvider = "local";
+    let turnstileWidgetId = null;
+    let themeMode = localStorage.getItem("pixelnews:theme") === "dark" ? "dark" : "light";
+
+    function applyTheme(mode) {
+      themeMode = mode === "dark" ? "dark" : "light";
+      if (themeMode === "dark") {
+        document.documentElement.dataset.theme = "dark";
+      } else {
+        document.documentElement.removeAttribute("data-theme");
+      }
+      localStorage.setItem("pixelnews:theme", themeMode);
+      updateThemeButton();
+    }
+
+    function updateThemeButton() {
+      const isDark = themeMode === "dark";
+      const label = isDark ? "Светлая тема" : "Темная тема";
+      const actionLabel = isDark ? "Включить светлую тему" : "Включить темную тему";
+      const textEl = themeToggleEl.querySelector(".theme-toggle-text");
+      if (textEl) textEl.textContent = label;
+      themeToggleEl.classList.toggle("primary", isDark);
+      themeToggleEl.setAttribute("aria-label", actionLabel);
+      themeToggleEl.title = actionLabel;
+    }
+
+    function updateProfileMenuLayout() {
+      const tabButtons = {
+        feed: profileFeedEl,
+        recommendations: profileRecommendationsEl,
+        fav: profileFavEl,
+      };
+      Object.entries(tabButtons).forEach(([key, button]) => {
+        button?.classList.toggle("section-active", activeTab === key);
+      });
+    }
+
+    function toggleTheme(event) {
+      const nextTheme = themeMode === "dark" ? "light" : "dark";
+      applyTheme(nextTheme);
+    }
+
+    applyTheme(themeMode);
+
+    const fmtTime = (value) => new Intl.DateTimeFormat("ru-RU", {
+      day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+    }).format(new Date(value));
+
+    const factLabel = (fact) => {
+      const map = {
+        multi_source: "подтверждено",
+        partly_confirmed: "частично",
+        single_source: "1 источник",
+        needs_review: "проверить"
+      };
+      return map[fact?.status] || "проверка";
+    };
+
+    function syncInstruction(source) {
+      if (source === "panel" && instructionPanelEl) {
+        localStorage.setItem("pixelnews:instruction", instructionPanelEl.value);
+      }
+    }
+
+    function panelInstructionValue() {
+      return instructionPanelEl ? instructionPanelEl.value.trim() : "";
+    }
+
+    function setPanelInstruction(value = "") {
+      if (instructionPanelEl) instructionPanelEl.value = value;
+    }
+
+    function getPostLimit() {
+      const value = Number(String(postLimitEl?.value || localStorage.getItem("pixelnews:postLimit") || 60).replace(/\D+/g, ""));
+      const rounded = Math.round((Number.isFinite(value) ? value : 60) / 5) * 5;
+      return String(Math.max(5, Math.min(100, rounded || 60)));
+    }
+
+    function setPostLimit(value, reload = false) {
+      if (!postLimitEl) return;
+      postLimitEl.value = String(Math.max(5, Math.min(100, Math.round(Number(value || 60) / 5) * 5)));
+      localStorage.setItem("pixelnews:postLimit", postLimitEl.value);
+      renderPostLimitPresets();
+      if (reload) {
+        if (activeTab === "recommendations") loadRecommendations();
+        else loadFeed();
+      }
+    }
+
+    function renderPostLimitPresets() {
+      const current = getPostLimit();
+      document.querySelectorAll("[data-post-limit]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.postLimit === current);
+      });
+    }
+
+    function renderActiveState() {
+      const preset = presets.find((item) => item.key === selectedPreset);
+      const mode = feedModes.find((item) => item.key === feedMode);
+      const label = preset ? `Пресет: ${preset.label}` : (mode ? `Лента: ${mode.label}` : "");
+      activePresetEl.classList.toggle("hidden", !label);
+      activePresetEl.classList.toggle("active", Boolean(label));
+      activePresetEl.innerHTML = label
+        ? `${escapeHtml(label)} <button id="clear-active-filter" type="button" title="Убрать фильтр">×</button>`
+        : "";
+      const clearFilterButton = document.querySelector("#clear-active-filter");
+      if (clearFilterButton) {
+        clearFilterButton.addEventListener("click", clearActiveFilter);
+      }
+      const aiReady = aiBackendStatus?.ready;
+      const aiReason = aiBackendStatus?.reason;
+      const aiLabel = aiReady
+        ? `AI редактор: ${aiBackendStatus.provider || "on"}`
+        : aiEditEnabled
+          ? `AI редактор: ${aiReason === "model_missing" ? "нет модели" : aiReason === "ollama_unavailable" ? "Ollama недоступна" : "выкл в .env"}`
+          : "AI редактор: выкл";
+      aiStatusEl.textContent = aiLabel;
+      aiStatusEl.classList.toggle("on", Boolean(aiReady && aiEditEnabled));
+      aiEditEl.textContent = aiEditEnabled ? "Включен" : "Выключен";
+      aiEditEl.classList.toggle("primary", aiEditEnabled);
+    }
+
+    function setSearchButtonState(state = "idle") {
+      if (!applyEl) return;
+      const labels = {
+        idle: "Найти",
+        loading: "Загрузка...",
+        parsing: "Сбор..."
+      };
+      const busy = state !== "idle";
+      applyEl.textContent = labels[state] || labels.idle;
+      applyEl.disabled = busy;
+      applyEl.classList.toggle("is-loading", busy);
+      applyEl.setAttribute("aria-busy", busy ? "true" : "false");
+    }
+
+    async function clearActiveFilter() {
+      selectedPreset = "";
+      feedMode = "all";
+      onlyImportant = false;
+      topicEl.value = "";
+      localStorage.removeItem("pixelnews:preset");
+      localStorage.setItem("pixelnews:feedMode", feedMode);
+      importantEl?.classList.remove("primary");
+      renderPresetButtons();
+      await savePreferences([]);
+      await loadFeed(false);
+    }
+
+    async function loadAiStatus() {
+      try {
+        const response = await fetch("/ai/status");
+        if (response.ok) aiBackendStatus = await response.json();
+      } catch (error) {
+        aiBackendStatus = { ready: false, reason: "ollama_unavailable" };
+      }
+      renderActiveState();
+    }
+
+    async function loadAuthState() {
+      if (!authToken) {
+        renderAuthState();
+        return;
+      }
+      try {
+        const response = await fetch("/auth/me", {
+          headers: { authorization: `Bearer ${authToken}` }
+        });
+        const payload = response.ok ? await response.json() : { authenticated: false };
+        if (payload.authenticated) {
+          currentUser = payload.user;
+        } else {
+          authToken = "";
+          currentUser = null;
+          localStorage.removeItem("pixelnews:authToken");
+        }
+      } catch (error) {
+        currentUser = null;
+      }
+      renderAuthState();
+    }
+
+    function renderAuthState() {
+      const isAuthed = Boolean(currentUser);
+      authActionsEl.classList.toggle("hidden", isAuthed);
+      authUserEl.classList.toggle("hidden", !isAuthed);
+      const name = currentUser?.display_name || currentUser?.email || "";
+      authUserNameEl.textContent = name;
+      profileButtonEl.textContent = profileInitial(name);
+    }
+
+    function profileInitial(value) {
+      const cleaned = String(value || "P").trim();
+      return cleaned.slice(0, 1).toUpperCase() || "P";
+    }
+
+    async function openAuthModal(mode = "login") {
+      authMode = mode;
+      authModalEl.classList.add("open");
+      authMessageEl.textContent = "";
+      authMessageEl.classList.remove("ok");
+      authFormEl.reset();
+      renderAuthMode();
+      if (authMode === "register") {
+        try {
+          await refreshCaptcha();
+        } catch (error) {
+          captchaQuestionEl.textContent = "обновите";
+          authMessageEl.textContent = "Капча не загрузилась, попробуйте еще раз";
+        }
+      }
+      setTimeout(() => authEmailEl.focus(), 40);
+    }
+
+    function closeAuthModal() {
+      authModalEl.classList.remove("open");
+    }
+
+    function renderAuthMode() {
+      const isRegister = authMode === "register";
+      authTitleEl.textContent = isRegister ? "Регистрация" : "Вход";
+      authSubtitleEl.textContent = isRegister
+        ? "Почта, пароль и короткая капча для защиты формы."
+        : "Если аккаунта еще нет, зарегистрируйтесь.";
+      authTabLoginEl.classList.toggle("primary", !isRegister);
+      authTabRegisterEl.classList.toggle("primary", isRegister);
+      authRepeatWrapEl.style.display = isRegister ? "grid" : "none";
+      captchaWrapEl.style.display = isRegister ? "grid" : "none";
+      authPasswordEl.autocomplete = isRegister ? "new-password" : "current-password";
+      authSubmitEl.textContent = isRegister ? "Создать аккаунт" : "Войти";
+      authSwitchEl.innerHTML = isRegister
+        ? `Уже есть аккаунт? <button type="button" id="auth-switch-button">Войти</button>`
+        : `Нет аккаунта? <button type="button" id="auth-switch-button">Зарегистрируйтесь</button>`;
+      document.querySelector("#auth-switch-button").addEventListener("click", async () => {
+        authMode = isRegister ? "login" : "register";
+        authMessageEl.textContent = "";
+        renderAuthMode();
+        if (authMode === "register") await refreshCaptcha();
+      });
+    }
+
+    async function refreshCaptcha() {
+      captchaQuestionEl.textContent = "...";
+      captchaAnswerEl.value = "";
+      let response;
+      try {
+        response = await fetch("/auth/captcha");
+      } catch (error) {
+        captchaQuestionEl.textContent = "ошибка";
+        return;
+      }
+      if (!response.ok) {
+        captchaQuestionEl.textContent = "ошибка";
+        return;
+      }
+      const payload = await response.json();
+      captchaProvider = payload.provider || "local";
+      captchaId = payload.id || "";
+      if (captchaProvider === "turnstile") {
+        captchaWrapEl.classList.add("external");
+        captchaAnswerWrapEl.classList.add("hidden");
+        captchaQuestionEl.innerHTML = `<div id="turnstile-widget"></div>`;
+        await renderTurnstile(payload.site_key);
+        return;
+      }
+      captchaWrapEl.classList.remove("external");
+      captchaAnswerWrapEl.classList.remove("hidden");
+      captchaQuestionEl.textContent = payload.question;
+    }
+
+    async function loadTurnstileScript() {
+      if (window.turnstile) return;
+      await new Promise((resolve, reject) => {
+        const existing = document.querySelector("script[data-turnstile]");
+        if (existing) {
+          existing.addEventListener("load", resolve, { once: true });
+          existing.addEventListener("error", reject, { once: true });
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.dataset.turnstile = "true";
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function renderTurnstile(siteKey) {
+      try {
+        await loadTurnstileScript();
+        if (turnstileWidgetId !== null && window.turnstile) {
+          try { window.turnstile.remove(turnstileWidgetId); } catch (error) {}
+        }
+        turnstileWidgetId = window.turnstile.render("#turnstile-widget", {
+          sitekey: siteKey,
+          theme: themeMode === "dark" ? "dark" : "light",
+          callback: (token) => { captchaId = token; },
+          "expired-callback": () => { captchaId = ""; },
+          "error-callback": () => { captchaId = ""; }
+        });
+      } catch (error) {
+        captchaQuestionEl.textContent = "Капча не загрузилась";
+      }
+    }
+
+    async function submitAuth(event) {
+      event.preventDefault();
+      authMessageEl.textContent = "";
+      authMessageEl.classList.remove("ok");
+      authSubmitEl.disabled = true;
+      const isRegister = authMode === "register";
+      authSubmitEl.textContent = isRegister ? "Создаем..." : "Входим...";
+      authMessageEl.textContent = isRegister ? "Проверяем данные..." : "Проверяем вход...";
+      try {
+        const body = {
+          email: authEmailEl.value.trim(),
+          password: authPasswordEl.value
+        };
+        if (isRegister) {
+          if (captchaProvider === "turnstile" && !captchaId) {
+            authMessageEl.textContent = "Подтвердите капчу";
+            return;
+          }
+          body.password_repeat = authPasswordRepeatEl.value;
+          body.captcha_id = captchaId;
+          body.captcha_answer = captchaProvider === "turnstile" ? "" : captchaAnswerEl.value.trim();
+        }
+        const response = await fetch(isRegister ? "/auth/register" : "/auth/login", {
+          method: "POST",
+          headers: {"content-type": "application/json"},
+          body: JSON.stringify(body)
+        });
+        const payload = await response.json();
+        if (!response.ok) {
+          authMessageEl.textContent = payload.detail || "Не получилось";
+          if (isRegister) await refreshCaptcha();
+          return;
+        }
+        authToken = payload.token;
+        currentUser = payload.user;
+        localStorage.setItem("pixelnews:authToken", authToken);
+        authMessageEl.textContent = isRegister ? "Аккаунт создан" : "Вход выполнен";
+        authMessageEl.classList.add("ok");
+        renderAuthState();
+        setTimeout(closeAuthModal, 260);
+      } finally {
+        authSubmitEl.disabled = false;
+        authSubmitEl.textContent = authMode === "register" ? "Создать аккаунт" : "Войти";
+      }
+    }
+
+    async function loadPresets() {
+      const response = await fetch("/feed/presets");
+      if (!response.ok) return;
+      const payload = await response.json();
+      presets = payload.items || [];
+      renderPresetButtons();
+      renderInterestButtons();
+    }
+
+    function renderPresetButtons() {
+      presetButtonsEl.innerHTML = presets.map((preset) => `
+        <button class="${preset.key === selectedPreset ? "primary" : ""}" data-preset-key="${preset.key}">
+          ${escapeHtml(preset.label)}
+        </button>
+      `).join("");
+      renderQuickPresets();
+      renderActiveState();
+      document.querySelectorAll("[data-preset-key]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          await applyPreset(button.dataset.presetKey);
+          panelEl.classList.remove("open");
+        });
+      });
+    }
+
+    function renderInterestButtons() {
+      const keys = ["ai", "business", "crypto", "politics", "science", "food", "culture", "sports", "startups", "technology", "games"];
+      const items = presets.filter((preset) => keys.includes(preset.key));
+      interestGridEl.innerHTML = items.map((preset) => `
+        <button data-interest="${preset.key}">${escapeHtml(preset.label)}</button>
+      `).join("");
+      document.querySelectorAll("[data-interest]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const key = button.dataset.interest;
+          if (onboardingSelection.has(key)) {
+            onboardingSelection.delete(key);
+            button.classList.remove("selected");
+          } else {
+            onboardingSelection.add(key);
+            button.classList.add("selected");
+          }
+        });
+      });
+    }
+
+    async function applyPreset(key, shouldLoad = true) {
+      const preset = presets.find((item) => item.key === key);
+      if (!preset) return;
+      selectedPreset = key;
+      feedMode = "all";
+      activeSearch = "";
+      instructionEl.value = "";
+      setPanelInstruction("");
+      localStorage.removeItem("pixelnews:search");
+      localStorage.removeItem("pixelnews:instruction");
+      localStorage.setItem("pixelnews:preset", selectedPreset);
+      localStorage.setItem("pixelnews:feedMode", feedMode);
+      topicEl.value = "";
+      periodEl.value = "last_24h";
+      onlyImportant = Boolean(preset.only_important);
+      importantEl?.classList.toggle("primary", onlyImportant);
+      await savePreferences([key, ...(preset.topics || [])]);
+      renderPresetButtons();
+      if (shouldLoad) {
+        if (activeTab === "recommendations") await loadRecommendations();
+        else await loadFeed();
+      }
+    }
+
+    const feedModes = [
+      { key: "important", label: "Важное" },
+      { key: "interesting", label: "Интересное" },
+      { key: "top", label: "Самое главное" }
+    ];
+
+    async function applyFeedMode(key, shouldLoad = true) {
+      feedMode = key;
+      selectedPreset = "";
+      topicEl.value = "";
+      activeSearch = "";
+      instructionEl.value = "";
+      setPanelInstruction("");
+      localStorage.setItem("pixelnews:feedMode", feedMode);
+      localStorage.removeItem("pixelnews:preset");
+      localStorage.removeItem("pixelnews:search");
+      localStorage.removeItem("pixelnews:instruction");
+      onlyImportant = key === "important";
+      importantEl?.classList.toggle("primary", onlyImportant);
+      if (periodEl.value === "all") periodEl.value = "last_24h";
+      renderPresetButtons();
+      if (shouldLoad) {
+        if (activeTab === "recommendations") await loadRecommendations();
+        else await loadFeed();
+      }
+    }
+
+    function showOnboardingIfNeeded() {
+      const done = true;
+      localStorage.setItem("pixelnews:onboardingDone", "true");
+      appEl.classList.toggle("hidden", !done);
+      onboardingEl.classList.toggle("hidden", done);
+    }
+
+    async function finishOnboarding(skip = false) {
+      const selected = [...onboardingSelection];
+      localStorage.setItem("pixelnews:onboardingDone", "true");
+      appEl.classList.remove("hidden");
+      onboardingEl.classList.add("hidden");
+      if (selected.length) {
+        const interests = [];
+        selected.forEach((key) => {
+          const preset = presets.find((item) => item.key === key);
+          interests.push(key, ...((preset && preset.topics) || []));
+        });
+        await savePreferences([...new Set(interests)]);
+        await applyPreset(selected[0], true);
+        return;
+      }
+      showActualNewsFeed();
+      await loadFeed();
+    }
+
+    function render() {
+      const visible = activeTab === "fav"
+        ? articles.filter((item) => favorites.includes(item.id))
+        : articles;
+      recommendationsPanelEl.classList.toggle("open", activeTab === "recommendations");
+      const emptyText = activeSearch
+        ? "Ничего не найдено."
+        : activeTab === "recommendations"
+          ? "Рекомендаций пока нет. Выберите источники выше или обновите список."
+        : "Новостей за выбранный период пока нет. Добавьте источники или запустите парсер.";
+      feed.innerHTML = visible.map(articleTemplate).join("") || `<div class="empty">${emptyText}</div>`;
+      document.querySelectorAll("[data-action]").forEach((button) => {
+        button.addEventListener("click", () => handleArticleAction(Number(button.dataset.id), button.dataset.action));
+      });
+      document.querySelectorAll("[data-open]").forEach((link) => {
+        link.addEventListener("click", () => recordEvent(Number(link.dataset.open), "open"));
+      });
+      document.querySelectorAll("[data-debug]").forEach((button) => {
+        button.addEventListener("click", () => loadDebug(Number(button.dataset.debug)));
+      });
+      document.querySelectorAll("img[data-fallback]").forEach((img) => {
+        img.addEventListener("error", () => {
+          const fallback = img.dataset.fallback;
+          if (fallback && img.src !== fallback) {
+            img.src = fallback;
+          }
+        }, { once: true });
+      });
+    }
+
+    function setActiveTab(tab) {
+      activeTab = tab;
+      tabFeedEl?.classList.toggle("active", tab === "feed");
+      tabRecommendationsEl?.classList.toggle("active", tab === "recommendations");
+      tabFavEl?.classList.toggle("active", tab === "fav");
+      recommendationsPanelEl.classList.toggle("open", tab === "recommendations");
+      appEl.classList.toggle("recommendations-active", tab === "recommendations");
+      updateProfileMenuLayout();
+    }
+
+    function authHeaders(extra = {}) {
+      return authToken ? { ...extra, authorization: `Bearer ${authToken}` } : extra;
+    }
+
+    async function loadRecommendations() {
+      if (!currentUser) {
+        setActiveTab("feed");
+        await openAuthModal("login");
+        return;
+      }
+      setActiveTab("recommendations");
+      articles = [];
+      statusEl.textContent = "Рекомендации";
+      render();
+      const recommendationStatus = await loadRecommendationStatus();
+      if (!recommendationStatus?.telegram_connected) {
+        resetRecommendationState();
+        render();
+        recommendationsCopyEl.textContent = "Подключите Telegram в профиле рекомендаций, чтобы выбрать свои публичные каналы.";
+        statusEl.textContent = "0/0";
+        return;
+      }
+      if (!recommendationSources.length) {
+        await loadTelegramDialogs();
+      } else {
+        renderRecommendationSources();
+      }
+      const recommendationPeriod = ["today", "last_24h", "all"].includes(periodEl.value) ? "last_7d" : periodEl.value;
+      const params = new URLSearchParams({
+        period: recommendationPeriod,
+        summary_size: summarySizeEl.value,
+        feed_mode: feedMode,
+        remove_clickbait: removeClickbait ? "true" : "false",
+        limit: getPostLimit()
+      });
+      if (selectedPreset) params.set("preset", selectedPreset);
+      if (topicEl.value) params.set("topic", topicEl.value);
+      const response = await fetch(`/recommendations/feed?${params}`, {
+        headers: authHeaders()
+      });
+      const payload = response.ok ? await response.json() : { items: [], total: 0, selected_sources_count: 0, mode: "global_preview" };
+      const selectedCount = payload.selected_sources_count || recommendationSelectedSources.size;
+      const selectedSourceIds = new Set((payload.selected_source_ids || [...recommendationSelectedSources]).map(Number));
+      articles = selectedCount
+        ? (payload.items || []).filter((item) => !hiddenLocal.has(item.id) && (!selectedSourceIds.size || selectedSourceIds.has(Number(item.source_id))))
+        : [];
+      recommendationsCopyEl.textContent = selectedCount
+        ? `Персональная лента по ${selectedCount} выбранным источникам.`
+        : "Выберите Telegram/RSS источники, и здесь появится персональная лента.";
+      recommendationsNoteEl.textContent = currentUser
+        ? "Личные чаты не читаются: сюда попадают только выбранные публичные каналы и источники."
+        : "После входа выбор источников сохранится в профиле.";
+      statusEl.textContent = `${articles.length}/${selectedCount ? payload.total || 0 : 0}`;
+      render();
+    }
+
+    async function loadRecommendationStatus() {
+      const response = await fetch("/recommendations/status", { headers: authHeaders() });
+      if (!response.ok) return null;
+      const payload = await response.json();
+      renderTelegramConnection(payload);
+      return payload;
+    }
+
+    function renderTelegramConnection(payload = {}) {
+      const connected = Boolean(payload.telegram_connected);
+      telegramConnectEl.classList.toggle("connected", connected);
+      recommendationsPanelEl.classList.toggle("telegram-ready", connected);
+      const titleEl = telegramConnectEl.querySelector(".telegram-connect-title");
+      titleEl.textContent = connected ? "Профиль Telegram" : "Telegram аккаунт";
+      telegramStatusEl.textContent = connected
+        ? `Подключен${payload.telegram_phone_masked ? ` · ${payload.telegram_phone_masked}` : ""} · выбрано источников: ${payload.selected_sources_count || 0}`
+        : "Подключите аккаунт, чтобы увидеть свои паблики.";
+      if (connected) {
+        telegramCodeRowEl.classList.remove("open");
+      }
+    }
+
+    function resetRecommendationState() {
+      recommendationSources = [];
+      recommendationSelectedSources = new Set();
+      sourceGridEl.innerHTML = "";
+      recommendationsNoteEl.textContent = "";
+      telegramMessageEl.textContent = "";
+      renderTelegramConnection({ telegram_connected: false, selected_sources_count: 0 });
+    }
+
+    async function startTelegramAuth() {
+      const phone = telegramPhoneEl.value.trim();
+      if (!phone) {
+        telegramMessageEl.textContent = "Введите номер телефона Telegram.";
+        return;
+      }
+      telegramStartEl.disabled = true;
+      telegramMessageEl.textContent = "Отправляю код...";
+      telegramCodeEl.value = "";
+      telegramPasswordEl.value = "";
+      telegramCodeRowEl.classList.remove("open");
+      try {
+        const response = await fetch("/recommendations/telegram/start", {
+          method: "POST",
+          headers: authHeaders({ "content-type": "application/json" }),
+          body: JSON.stringify({ phone })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.detail || "Telegram не отправил код");
+        telegramCodeRowEl.classList.add("open");
+        telegramMessageEl.textContent = payload.message || "Код отправлен. Проверьте приложение Telegram: код часто приходит туда, а не SMS.";
+        telegramCodeEl.focus();
+      } catch (error) {
+        telegramMessageEl.textContent = error.message || "Не удалось отправить код.";
+      } finally {
+        telegramStartEl.disabled = false;
+      }
+    }
+
+    async function confirmTelegramAuth() {
+      const code = telegramCodeEl.value.trim();
+      if (!code) {
+        telegramMessageEl.textContent = "Введите код из Telegram.";
+        return;
+      }
+      telegramConfirmEl.disabled = true;
+      telegramMessageEl.textContent = "Подключаю Telegram...";
+      try {
+        const response = await fetch("/recommendations/telegram/confirm", {
+          method: "POST",
+          headers: authHeaders({ "content-type": "application/json" }),
+          body: JSON.stringify({ code, password: telegramPasswordEl.value.trim() || null })
+        });
+        const payload = await response.json();
+        if (payload.password_required) {
+          telegramMessageEl.textContent = payload.message || "Введите пароль 2FA.";
+          telegramPasswordEl.focus();
+          return;
+        }
+        if (!response.ok) throw new Error(payload.detail || "Telegram не подключился");
+        telegramCodeRowEl.classList.remove("open");
+        telegramCodeEl.value = "";
+        telegramPasswordEl.value = "";
+        telegramMessageEl.textContent = "Telegram подключен. Загружаю ваши паблики...";
+        await loadTelegramDialogs();
+        await loadRecommendationStatus();
+      } catch (error) {
+        telegramMessageEl.textContent = error.message || "Не удалось подключить Telegram.";
+        const lowerMessage = String(error.message || "").toLowerCase();
+        if (lowerMessage.includes("устарел") || lowerMessage.includes("получить код")) {
+          telegramCodeEl.value = "";
+          telegramCodeRowEl.classList.remove("open");
+          telegramPhoneEl.focus();
+        }
+      } finally {
+        telegramConfirmEl.disabled = false;
+      }
+    }
+
+    async function loadTelegramDialogs() {
+      telegramLoadDialogsEl.disabled = true;
+      telegramMessageEl.textContent = "Читаю список ваших публичных каналов...";
+      try {
+        const response = await fetch("/recommendations/telegram/dialogs", { headers: authHeaders() });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.detail || "Не удалось получить паблики");
+        recommendationSources = payload.items || [];
+        recommendationSelectedSources = new Set(payload.selected_source_ids || []);
+        renderRecommendationSources();
+        telegramMessageEl.textContent = recommendationSources.length
+          ? `Найдено публичных каналов: ${recommendationSources.length}. Выберите нужные для рекомендаций.`
+          : "Публичные каналы с @username не найдены.";
+      } catch (error) {
+        telegramMessageEl.textContent = error.message || "Не удалось загрузить паблики.";
+      } finally {
+        telegramLoadDialogsEl.disabled = false;
+      }
+    }
+
+    async function logoutTelegram() {
+      telegramLogoutEl.disabled = true;
+      telegramMessageEl.textContent = "Отключаю Telegram...";
+      try {
+        const response = await fetch("/recommendations/telegram/logout", {
+          method: "POST",
+          headers: authHeaders()
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || "Не удалось выйти из Telegram");
+        resetRecommendationState();
+        telegramPhoneEl.value = "";
+        telegramCodeEl.value = "";
+        telegramPasswordEl.value = "";
+        articles = [];
+        recommendationsCopyEl.textContent = "Telegram отключен. Чтобы вернуть рекомендации, снова введите номер.";
+        statusEl.textContent = "0/0";
+        render();
+      } catch (error) {
+        telegramMessageEl.textContent = error.message || "Не удалось отключить Telegram.";
+      } finally {
+        telegramLogoutEl.disabled = false;
+      }
+    }
+
+    async function loadRecommendationSources() {
+      const params = new URLSearchParams({ limit: "120" });
+      const q = sourceSearchEl.value.trim();
+      if (q) params.set("q", q);
+      const response = await fetch(`/recommendations/sources?${params}`, {
+        headers: authHeaders()
+      });
+      if (!response.ok) {
+        sourceGridEl.innerHTML = `<div class="empty">Не получилось загрузить источники.</div>`;
+        return;
+      }
+      const payload = await response.json();
+      recommendationSources = payload.items || [];
+      recommendationSelectedSources = new Set(payload.selected_source_ids || []);
+      renderRecommendationSources();
+    }
+
+    function renderRecommendationSources() {
+      if (!recommendationSources.length) {
+        sourceGridEl.innerHTML = `<div class="empty">Источники не найдены.</div>`;
+        return;
+      }
+      sourceGridEl.innerHTML = recommendationSources.map((source) => {
+        const selected = recommendationSelectedSources.has(source.id);
+        const username = source.username ? `@${source.username}` : source.type;
+        const recentCount = Number(source.recent_articles || 0);
+        const activityLabel = recentCount
+          ? `${recentCount} за неделю`
+          : (source.last_success_at ? "нет свежих за неделю" : "еще не собирали");
+        return `
+          <button class="source-card ${selected ? "selected" : ""}" data-source-id="${source.id}" type="button">
+            <strong>${escapeHtml(source.title || source.name || username)}</strong>
+            <span>${escapeHtml(username)} · ${escapeHtml(activityLabel)}</span>
+          </button>
+        `;
+      }).join("");
+      document.querySelectorAll("[data-source-id]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          if (!currentUser) {
+            await openAuthModal("login");
+            return;
+          }
+          const sourceId = Number(button.dataset.sourceId);
+          if (recommendationSelectedSources.has(sourceId)) {
+            recommendationSelectedSources.delete(sourceId);
+          } else {
+            recommendationSelectedSources.add(sourceId);
+          }
+          renderRecommendationSources();
+          await saveRecommendationSources();
+          await loadRecommendations();
+        });
+      });
+    }
+
+    async function saveRecommendationSources() {
+      if (!currentUser) return;
+      telegramMessageEl.textContent = recommendationSelectedSources.size
+        ? "Сохраняю выбор и собираю первые посты..."
+        : "Сохраняю выбор...";
+      const response = await fetch("/recommendations/sources", {
+        method: "POST",
+        headers: authHeaders({ "content-type": "application/json" }),
+        body: JSON.stringify({ source_ids: [...recommendationSelectedSources] })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        telegramMessageEl.textContent = payload.detail || "Не удалось сохранить источники.";
+        return;
+      }
+      const created = payload.warmup?.parser?.articles_created || 0;
+      const processed = payload.warmup?.processing?.processed || 0;
+      telegramMessageEl.textContent = created || processed
+        ? `Источник сохранен. Новых постов: ${processed || created}.`
+        : "Источник сохранен. Если публикаций пока 0, у канала нет свежих доступных постов или Telegram ограничил чтение.";
+    }
+
+    function hasUserFeedIntent() {
+      return Boolean(
+        localStorage.getItem("pixelnews:search")
+        || localStorage.getItem("pixelnews:preset")
+        || localStorage.getItem("pixelnews:instruction")
+      );
+    }
+
+    function showActualNewsFeed() {
+      setActiveTab("feed");
+      activeSearch = "новости дня";
+      selectedPreset = "";
+      feedMode = "all";
+      onlyImportant = false;
+      topicEl.value = "";
+      periodEl.value = "today";
+      instructionEl.value = activeSearch;
+      setPanelInstruction("");
+      localStorage.setItem("pixelnews:search", activeSearch);
+      localStorage.removeItem("pixelnews:preset");
+      localStorage.removeItem("pixelnews:instruction");
+      localStorage.setItem("pixelnews:feedMode", feedMode);
+      importantEl?.classList.remove("primary");
+      renderPresetButtons();
+      renderActiveState();
+    }
+
+    function renderQuickPresets() {
+      const modeButtons = [
+        `<button class="mode-button ${feedMode === "all" && !selectedPreset ? "primary" : ""}" data-feed-mode="all">Все</button>`,
+        ...feedModes.map((mode) => `
+        <button class="mode-button ${mode.key === feedMode && !selectedPreset ? "primary" : ""}" data-feed-mode="${mode.key}">
+          ${escapeHtml(mode.label)}
+        </button>`)
+      ].join("");
+      quickPresetsEl.innerHTML = modeButtons;
+      document.querySelectorAll("[data-feed-mode]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          await applyFeedMode(button.dataset.feedMode, true);
+        });
+      });
+    }
+
+    function articleTemplate(article) {
+      const fact = article.fact_check || {};
+      const selectedMedia = isStickerLikeUrl(article.selected_media?.public_url || "") ? null : article.selected_media;
+      const selectedMediaUrl = selectedMedia?.public_url || "";
+      const selectedMime = selectedMedia?.mime_type || "";
+      const videoUrl = selectedMediaUrl && selectedMime.startsWith("video/") ? selectedMediaUrl : "";
+      const media = videoUrl ? null : selectedMedia;
+      const rawImageUrl = media?.public_url || article.image_url;
+      const imageUrl = isStickerLikeUrl(rawImageUrl) ? "" : rawImageUrl;
+      const fallbackImageUrl = isStickerLikeUrl(article.fallback_image_url || "") ? imageUrl : (article.fallback_image_url || imageUrl);
+      const image = videoUrl
+        ? `<div class="article-image has-video"><video src="${escapeHtml(videoUrl)}" controls preload="metadata" playsinline></video></div>`
+        : imageUrl
+        ? `<div class="article-image"><img src="${escapeHtml(imageUrl)}" data-fallback="${escapeHtml(fallbackImageUrl || "")}" alt=""></div>`
+        : `<div class="article-image placeholder"><span>${escapeHtml(article.topic || "news")}</span></div>`;
+      const title = stripEmoji(article.title);
+      const summary = stripEmoji(article.summary || (article.bullet_points || [])[0] || "");
+      const points = cleanBulletPoints(article.bullet_points || [summary], [title, summary]);
+      const theses = points.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+      const thesesBlock = theses ? `<ul class="theses">${theses}</ul>` : "";
+      const description = escapeHtml(summary);
+      const favText = favorites.includes(article.id) ? "Сохранено" : "Сохранить";
+      const aiNote = "";
+      const reason = "";
+      const sourceBadge = activeTab === "recommendations"
+        ? `<div class="source-badge">Источник: ${escapeHtml(article.source?.title || article.source?.username || "выбранный канал")}</div>`
+        : "";
+      return `
+        <article class="article ${imageUrl || videoUrl ? "has-image" : ""}">
+          ${image}
+          <div class="article-body">
+            ${sourceBadge}
+            <h2>${escapeHtml(title)}</h2>
+            <p class="description">${description}</p>
+            ${thesesBlock}
+            <div class="chips">
+              <span class="chip blue">${escapeHtml(article.topic)}</span>
+              ${article.ai_editor ? `<span class="chip green">AI ${article.ai_editor.cached ? "кэш" : "редакция"}</span>` : ""}
+              <span class="chip">важность ${Math.round(article.importance_score || 0)}</span>
+              <span class="chip green">${factLabel(fact)} ${Math.round((fact.confidence || 0) * 100)}%</span>
+              <span class="chip">${article.cluster_size || 1} в кластере</span>
+              <span class="chip ${article.is_clickbait ? "red" : ""}">кликбейт ${article.clickbait_score || 0}</span>
+            </div>
+            <div class="meta">
+              <span>${escapeHtml(article.source?.title || "source")}</span>
+              <span>${fmtTime(article.published_at)}</span>
+              <span>${escapeHtml((article.cluster_sources || []).join(", "))}</span>
+              <span>${escapeHtml(article.why_in_feed || "")}</span>
+            </div>
+            ${aiNote}
+            ${reason}
+            <div class="actions">
+              ${article.source_url ? `<a data-open="${article.id}" href="${article.source_url}" target="_blank" rel="noreferrer">Оригинал</a>` : "<span></span>"}
+              <div class="small-actions">
+                <button data-id="${article.id}" data-action="save">${favText}</button>
+                <button data-id="${article.id}" data-action="less_like">Меньше</button>
+                <button data-id="${article.id}" data-action="more_like">Больше</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function cleanBulletPoints(points, excludes = []) {
+      const result = [];
+      const brokenLead = /^(?:[мгл]\s+|[mgl]\s+|(?:куб|кв|см|мм|км|млн|млрд|тыс|cub|sq|mln|bn|thousand)\b)/i;
+      const excludeSet = new Set(excludes.map(normalizeTextKey).filter(Boolean));
+      for (const point of points || []) {
+        const cleaned = stripEmoji(String(point || "")).trim();
+        if (!cleaned || cleaned.length < 18) continue;
+        if (excludeSet.has(normalizeTextKey(cleaned))) continue;
+        if (brokenLead.test(cleaned)) {
+          if (result.length) {
+            result[result.length - 1] = `${result[result.length - 1]} ${cleaned}`.trim();
+          }
+          continue;
+        }
+        result.push(cleaned);
+      }
+      return result.slice(0, 4);
+    }
+
+    function stripEmoji(value) {
+      return String(value || "")
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]+/gu, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function isStickerLikeUrl(value) {
+      const url = String(value || "").toLowerCase().split("?", 1)[0];
+      return Boolean(url && (url.includes("sticker") || url.includes("emoji") || url.endsWith(".gif") || url.endsWith(".webm") || url.endsWith(".tgs")));
+    }
+
+    function normalizeTextKey(value) {
+      return String(value || "")
+        .toLowerCase()
+        .replace(/https?:\/\/\S+|\S+\.\S+/g, "")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim();
+    }
+
+    async function loadProfile() {
+      const response = await fetch("/users/me/preferences");
+      if (!response.ok) return;
+      profile = await response.json();
+      if (Array.isArray(profile.saved_article_ids)) {
+        favorites = [...new Set([...favorites, ...profile.saved_article_ids])];
+        localStorage.setItem("pixelnews:favorites", JSON.stringify(favorites));
+      }
+      if (profile.summary_length) summarySizeEl.value = profile.summary_length;
+      if (!selectedPreset && Array.isArray(profile.interests)) {
+        const presetInterest = profile.interests.find((interest) => presets.some((preset) => preset.key === interest));
+        if (presetInterest) selectedPreset = presetInterest;
+      }
+      if (selectedPreset && periodEl.value === "all") periodEl.value = "last_24h";
+      onlyImportant = Boolean(profile.only_important);
+      importantEl?.classList.toggle("primary", onlyImportant);
+      renderPresetButtons();
+    }
+
+    async function savePreferences(forcedInterests = null) {
+      const preset = presets.find((item) => item.key === selectedPreset);
+      const interests = forcedInterests
+        || (selectedPreset ? [selectedPreset, ...((preset && preset.topics) || [])] : (topicEl.value ? [topicEl.value] : []));
+      const response = await fetch("/users/me/preferences", {
+        method: "PATCH",
+        headers: {"content-type": "application/json"},
+        body: JSON.stringify({
+          interests,
+          only_important: onlyImportant,
+          summary_length: summarySizeEl.value
+        })
+      });
+      if (response.ok) profile = await response.json();
+    }
+
+    async function loadFeed(allowAutoRefresh = true) {
+      if (activeTab === "recommendations") {
+        await loadRecommendations();
+        return;
+      }
+      setSearchButtonState("loading");
+      try {
+        const isDateSearch = activeSearch && isDateFeedSearch(activeSearch);
+        const effectivePreset = isDateSearch ? "" : selectedPreset;
+        const effectivePeriod = effectivePreset && !activeSearch && periodEl.value === "all" ? "last_24h" : periodEl.value;
+        const effectiveFeedMode = isDateSearch ? "all" : feedMode;
+        const effectiveOnlyImportant = isDateSearch ? false : (onlyImportant && effectiveFeedMode === "all");
+        const requestLimit = getPostLimit();
+        const params = new URLSearchParams({
+          period: effectivePeriod,
+          feed_mode: effectiveFeedMode,
+          only_important: effectiveOnlyImportant ? "true" : "false",
+          summary_size: summarySizeEl.value,
+          ai_edit: aiEditEnabled ? "true" : "false",
+          remove_clickbait: removeClickbait ? "true" : "false",
+          limit: requestLimit
+        });
+        if (effectivePreset) params.set("preset", effectivePreset);
+        if (!isDateSearch && topicEl.value) params.set("topic", topicEl.value);
+        if (!activeSearch && !effectivePreset && panelInstructionValue()) params.set("instruction", panelInstructionValue());
+        if (activeSearch) params.set("q", activeSearch);
+        const endpoint = activeSearch ? "/articles/search" : "/articles";
+        let response = await fetch(`${endpoint}?${params}`);
+        let payload = await response.json();
+        if (activeSearch && !isDateFeedSearch(activeSearch) && (payload.items || []).length === 0) {
+          const fallback = await searchFallback(endpoint, params);
+          if (fallback) {
+            payload = fallback;
+            selectedPreset = "";
+            feedMode = "all";
+            onlyImportant = false;
+            topicEl.value = "";
+            localStorage.removeItem("pixelnews:preset");
+            localStorage.setItem("pixelnews:feedMode", feedMode);
+            importantEl?.classList.remove("primary");
+          }
+        }
+        if (allowAutoRefresh && shouldAutoRefresh(payload)) {
+          await runParser(false);
+          response = await fetch(`${endpoint}?${params}`);
+          payload = await response.json();
+        }
+        articles = (payload.items || []).filter((item) => !hiddenLocal.has(item.id));
+        statusEl.textContent = `${articles.length}/${payload.total || 0}`;
+        renderActiveState();
+        render();
+      } finally {
+        setSearchButtonState("idle");
+      }
+    }
+
+    async function searchFallback(endpoint, baseParams) {
+      const attempts = ["last_7d", "all"];
+      for (const period of attempts) {
+        const params = new URLSearchParams(baseParams);
+        params.delete("preset");
+        params.delete("topic");
+        params.set("feed_mode", "all");
+        params.set("only_important", "false");
+        params.set("period", period);
+        params.set("limit", "50");
+        const response = await fetch(`${endpoint}?${params}`);
+        if (!response.ok) continue;
+        const payload = await response.json();
+        if ((payload.items || []).length > 0) {
+          periodEl.value = period;
+          return payload;
+        }
+      }
+      return null;
+    }
+
+    function shouldAutoRefresh(payload) {
+      return false;
+      if (autoRefreshInFlight) return false;
+      if ((payload.items || []).length > 0) return false;
+      if (periodEl.value === "all" && !selectedPreset) return false;
+      if (!selectedPreset && !activeSearch) return false;
+      const key = `pixelnews:autoRefresh:${selectedPreset || "search"}:${activeSearch || ""}:${periodEl.value}`;
+      const last = Number(localStorage.getItem(key) || "0");
+      if (Date.now() - last < 60000) return false;
+      localStorage.setItem(key, String(Date.now()));
+      autoRefreshInFlight = true;
+      return true;
+    }
+
+    async function loadDebug(articleId) {
+      const article = articles.find((item) => item.id === articleId);
+      debugEl.innerHTML = `<div class="debug-item">Загрузка...</div>`;
+      const response = await fetch(`/debug/articles/${articleId}/media`);
+      const media = await response.json();
+      const fact = article?.fact_check;
+      const links = (article?.related_urls || []).map((url) => `<a href="${url}" target="_blank" rel="noreferrer">${escapeHtml(url)}</a>`).join("<br>");
+      debugEl.innerHTML = `
+        <div class="debug-item">${(fact?.discrepancies || []).map(escapeHtml).join("<br>") || "расхождения не найдены"}</div>
+        <div class="debug-item">${links || "ссылки на оригиналы отсутствуют"}</div>
+        ${media.map((item) => `
+          <div class="debug-item">
+            <b>${item.is_selected ? "selected" : "rejected"}</b><br>
+            ${escapeHtml(item.original_filename || item.media_kind)}<br>
+            ${item.width || "?"} x ${item.height || "?"}, score ${Math.round(item.media_score)}<br>
+            ${escapeHtml(item.selection_reason || item.reject_reason || "")}
+          </div>
+        `).join("")}
+      `;
+      panelEl.classList.add("open");
+    }
+
+    async function runParser(reload = true) {
+      if (runEl) runEl.disabled = true;
+      setSearchButtonState("parsing");
+      try {
+        const response = await fetch("/parser/run", {
+          method: "POST",
+          headers: {"content-type": "application/json"},
+          body: JSON.stringify({
+            limit: Number(getPostLimit()),
+            period: periodEl.value === "all" ? "last_24h" : periodEl.value,
+            preset: selectedPreset || null,
+            query: activeSearch || null,
+            instruction: panelInstructionValue() || null
+          })
+        });
+        const payload = await response.json();
+        if (!response.ok) statusEl.textContent = payload.detail || "ошибка";
+        if (reload) await loadFeed();
+      } finally {
+        if (runEl) runEl.disabled = false;
+        setSearchButtonState("idle");
+        autoRefreshInFlight = false;
+      }
+    }
+
+    function isDateFeedSearch(value) {
+      const normalized = String(value || "").toLowerCase().trim();
+      if (!normalized) return false;
+      const words = normalized.split(/\s+/).filter(Boolean);
+      const months = new Set(["января", "январь", "февраля", "февраль", "марта", "март", "апреля", "апрель", "мая", "май", "июня", "июнь", "июля", "июль", "августа", "август", "сентября", "сентябрь", "октября", "октябрь", "ноября", "ноябрь", "декабря", "декабрь"]);
+      if (words.some((word) => months.has(word)) && words.some((word) => /^\d{1,4}$/.test(word))) return true;
+      const dateWords = new Set(["день", "дня", "дни", "дней", "сутки", "суток", "вчера", "сегодня", "today", "yesterday", "day", "days"]);
+      const broadWords = new Set(["новости", "новость", "за", "последние", "news", "latest", "for"]);
+      return words.some((word) => dateWords.has(word)) && words.every((word) => dateWords.has(word) || broadWords.has(word) || /^\d+$/.test(word));
+    }
+
+    async function runSearch() {
+      setActiveTab("feed");
+      activeSearch = instructionEl.value.trim();
+      if (activeSearch) {
+        if (isDateFeedSearch(activeSearch)) {
+          selectedPreset = "";
+          feedMode = "all";
+          onlyImportant = false;
+          topicEl.value = "";
+          localStorage.removeItem("pixelnews:preset");
+          localStorage.setItem("pixelnews:feedMode", feedMode);
+          importantEl?.classList.remove("primary");
+        }
+        localStorage.setItem("pixelnews:search", activeSearch);
+        if (periodEl.value === "all") periodEl.value = "last_7d";
+        renderPresetButtons();
+        await loadFeed(false);
+        return;
+      } else {
+        localStorage.removeItem("pixelnews:search");
+      }
+      await loadFeed(false);
+    }
+
+    async function handleArticleAction(id, action) {
+      const nextAction = action === "save" && favorites.includes(id) ? "unsave" : action;
+      if (nextAction === "save") {
+        favorites = [...new Set([...favorites, id])];
+      }
+      if (nextAction === "unsave") {
+        favorites = favorites.filter((item) => item !== id);
+      }
+      if (nextAction === "hide") {
+        hiddenLocal.add(id);
+        articles = articles.filter((item) => item.id !== id);
+      }
+      localStorage.setItem("pixelnews:favorites", JSON.stringify(favorites));
+      await recordEvent(id, nextAction);
+      if (nextAction === "more_like" || nextAction === "less_like") {
+        if (activeTab === "recommendations") {
+          await loadRecommendations();
+          return;
+        }
+        await loadFeed();
+        return;
+      }
+      render();
+    }
+
+    async function recordEvent(id, action) {
+      const response = await fetch("/users/me/events", {
+        method: "POST",
+        headers: {"content-type": "application/json"},
+        body: JSON.stringify({article_id: id, action})
+      });
+      if (response.ok) {
+        const payload = await response.json();
+        profile = payload.profile || profile;
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    instructionEl.value = activeSearch;
+    setPanelInstruction(localStorage.getItem("pixelnews:instruction") || "");
+    setPostLimit(localStorage.getItem("pixelnews:postLimit") || postLimitEl?.value || "60");
+    localStorage.removeItem("pixelnews:aiEdit");
+    importantEl?.classList.toggle("primary", onlyImportant);
+    updateProfileMenuLayout();
+    renderActiveState();
+    settingsEl.addEventListener("click", () => panelEl.classList.add("open"));
+    loginOpenEl.addEventListener("click", () => openAuthModal("login"));
+    registerOpenEl.addEventListener("click", () => openAuthModal("register"));
+    profileButtonEl.addEventListener("click", (event) => {
+      event.stopPropagation();
+      updateProfileMenuLayout();
+      profileMenuEl.classList.toggle("open");
+    });
+    profileFeedEl.addEventListener("click", () => {
+      setActiveTab("feed");
+      if (!activeSearch && !selectedPreset) {
+        showActualNewsFeed();
+        loadFeed(false);
+        return;
+      }
+      render();
+    });
+    profileRecommendationsEl.addEventListener("click", () => {
+      loadRecommendations();
+    });
+    profileFavEl.addEventListener("click", () => {
+      setActiveTab("fav");
+      render();
+    });
+    themeToggleEl.addEventListener("click", (event) => {
+      toggleTheme(event);
+      if (captchaProvider === "turnstile" && authModalEl.classList.contains("open")) {
+        refreshCaptcha();
+      }
+    });
+    logoutButtonEl.addEventListener("click", () => {
+      authToken = "";
+      currentUser = null;
+      setActiveTab("feed");
+      articles = [];
+      resetRecommendationState();
+      localStorage.removeItem("pixelnews:authToken");
+      profileMenuEl.classList.remove("open");
+      renderAuthState();
+      showActualNewsFeed();
+      loadFeed(false);
+      fetch("/auth/logout", { method: "POST" }).catch(() => {});
+    });
+    document.querySelectorAll("[data-password-toggle]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const input = document.querySelector(`#${button.dataset.passwordToggle}`);
+        if (!input) return;
+        const showPassword = input.type === "password";
+        input.type = showPassword ? "text" : "password";
+        if (showPassword) {
+          button.classList.add("is-visible");
+        } else {
+          button.classList.remove("is-visible");
+        }
+        const label = showPassword ? "Скрыть пароль" : "Показать пароль";
+        button.title = label;
+        button.setAttribute("aria-label", label);
+      });
+    });
+    authCloseEl.addEventListener("click", closeAuthModal);
+    authModalEl.addEventListener("click", (event) => {
+      if (event.target === authModalEl) closeAuthModal();
+    });
+    authTabLoginEl.addEventListener("click", () => {
+      authMode = "login";
+      authMessageEl.textContent = "";
+      renderAuthMode();
+    });
+    authTabRegisterEl.addEventListener("click", async () => {
+      authMode = "register";
+      authMessageEl.textContent = "";
+      renderAuthMode();
+      await refreshCaptcha();
+    });
+    authFormEl.addEventListener("submit", submitAuth);
+    closePanelEl.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      panelEl.classList.remove("open");
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        panelEl.classList.remove("open");
+        closeAuthModal();
+        profileMenuEl.classList.remove("open");
+      }
+    });
+    document.addEventListener("click", (event) => {
+      if (!profileMenuEl.contains(event.target) && event.target !== profileButtonEl) {
+        profileMenuEl.classList.remove("open");
+      }
+    });
+    panelEl.addEventListener("click", (event) => {
+      if (event.target === panelEl && window.innerWidth < 980) panelEl.classList.remove("open");
+    });
+    applyEl.addEventListener("click", runSearch);
+    instructionEl.addEventListener("keydown", (event) => { if (event.key === "Enter") runSearch(); });
+    instructionPanelEl?.addEventListener("input", () => syncInstruction("panel"));
+    topicEl.addEventListener("change", async () => {
+      selectedPreset = "";
+      feedMode = "all";
+      activeSearch = "";
+      localStorage.removeItem("pixelnews:search");
+      localStorage.removeItem("pixelnews:preset");
+      localStorage.setItem("pixelnews:feedMode", feedMode);
+      renderPresetButtons();
+      renderActiveState();
+      await savePreferences();
+      if (activeTab === "recommendations") await loadRecommendations();
+      else await loadFeed();
+    });
+    periodEl.addEventListener("change", () => {
+      if (activeTab === "recommendations") loadRecommendations();
+      else loadFeed();
+    });
+    summarySizeEl.addEventListener("change", async () => {
+      await savePreferences();
+      if (activeTab === "recommendations") await loadRecommendations();
+      else await loadFeed();
+    });
+    postLimitEl?.addEventListener("input", () => {
+      postLimitEl.value = postLimitEl.value.replace(/\D+/g, "").slice(0, 3);
+      renderPostLimitPresets();
+    });
+    postLimitEl?.addEventListener("change", () => {
+      setPostLimit(getPostLimit(), true);
+    });
+    postLimitMinusEl?.addEventListener("click", () => {
+      setPostLimit(Number(getPostLimit()) - 5, true);
+    });
+    postLimitPlusEl?.addEventListener("click", () => {
+      setPostLimit(Number(getPostLimit()) + 5, true);
+    });
+    document.querySelectorAll("[data-post-limit]").forEach((button) => {
+      button.addEventListener("click", () => {
+        setPostLimit(button.dataset.postLimit, true);
+      });
+    });
+    clickbaitEl?.addEventListener("click", () => {
+      removeClickbait = !removeClickbait;
+      clickbaitEl.classList.toggle("primary", removeClickbait);
+      clickbaitEl.textContent = removeClickbait ? "Удалять" : "Показывать";
+      if (activeTab === "recommendations") loadRecommendations();
+      else loadFeed();
+    });
+    importantEl?.addEventListener("click", async () => {
+      onlyImportant = !onlyImportant;
+      importantEl?.classList.toggle("primary", onlyImportant);
+      await savePreferences();
+      if (activeTab === "recommendations") await loadRecommendations();
+      else await loadFeed();
+    });
+    aiEditEl.addEventListener("click", async () => {
+      aiEditEnabled = !aiEditEnabled;
+      localStorage.setItem("pixelnews:aiEdit", aiEditEnabled ? "true" : "false");
+      renderActiveState();
+      await loadFeed();
+    });
+    runEl?.addEventListener("click", runParser);
+    document.querySelectorAll("[data-preset]").forEach((button) => {
+      button.addEventListener("click", () => {
+        instructionEl.value = button.dataset.preset;
+        syncInstruction("top");
+        loadFeed();
+      });
+    });
+    tabFeedEl?.addEventListener("click", () => {
+      setActiveTab("feed");
+      if (!activeSearch && !selectedPreset) {
+        showActualNewsFeed();
+        loadFeed(false);
+        return;
+      }
+      render();
+    });
+    tabRecommendationsEl?.addEventListener("click", () => {
+      loadRecommendations();
+    });
+    tabFavEl?.addEventListener("click", () => {
+      setActiveTab("fav");
+      tabFeedEl?.classList.remove("active");
+      render();
+    });
+    recommendationsRefreshEl.addEventListener("click", loadRecommendations);
+    telegramStartEl.addEventListener("click", startTelegramAuth);
+    telegramConfirmEl.addEventListener("click", confirmTelegramAuth);
+    telegramLoadDialogsEl.addEventListener("click", loadTelegramDialogs);
+    telegramLogoutEl.addEventListener("click", logoutTelegram);
+    telegramPhoneEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") startTelegramAuth();
+    });
+    telegramCodeEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") confirmTelegramAuth();
+    });
+    sourceSearchButtonEl.addEventListener("click", loadRecommendationSources);
+    sourceSearchEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") loadRecommendationSources();
+    });
+    startFeedEl.addEventListener("click", () => finishOnboarding(false));
+    skipOnboardingEl.addEventListener("click", () => finishOnboarding(true));
+    async function init() {
+      await loadAuthState();
+      await loadPresets();
+      await loadProfile();
+      showOnboardingIfNeeded();
+      showActualNewsFeed();
+      await loadFeed();
+    }
+    init();
+  </script>
+</body>
+</html>
+

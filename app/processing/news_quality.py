@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 
+from app.processing.ad_filter import reject_ad_reason
 from app.utils.mojibake import repair_text
 from app.utils.text_utils import normalize_for_hash, normalize_spaces, strip_urls
 
@@ -161,6 +162,9 @@ def is_newsworthy(text: str, *, views: int = 0, reactions: int = 0) -> bool:
 
 def reject_reason_for_text(text: str, *, views: int = 0, reactions: int = 0) -> str | None:
     cleaned = cleanup_news_text(text)
+    ad_reason = reject_ad_reason(cleaned) or reject_ad_reason(text if len(cleaned.split()) < 8 else "")
+    if ad_reason:
+        return ad_reason
     if not cleaned.strip():
         return "not_news" if (text or "").strip() else "empty_after_cleanup"
     if not is_newsworthy(cleaned, views=views, reactions=reactions):

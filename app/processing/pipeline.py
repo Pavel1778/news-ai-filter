@@ -48,13 +48,17 @@ class ProcessingPipeline:
         article.summary = self.summarizer.summarize(original_clean_text)
         article.language = original_language
         article.topic = self.classifier.classify(original_clean_text)
-        translated = self.translator.translate_article(
-            title=article.title,
-            summary=article.summary,
-            clean_text=original_clean_text,
-            source_language=original_language,
+        translated = (
+            self.translator.translate_article(
+                title=article.title,
+                summary=article.summary,
+                clean_text=original_clean_text,
+                source_language=original_language,
+            )
+            if self.translator.settings.translation_on_ingest_enabled
+            else None
         )
-        if translated.translated:
+        if translated and translated.translated:
             article.title = translated.title[:500]
             article.summary = translated.summary
             article.clean_text = translated.clean_text

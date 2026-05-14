@@ -51,6 +51,7 @@ $baseEnv = @{
     "QUEUE_DIR" = "$root\data\queues"
     "BACKGROUND_INGEST_ENABLED" = "false"
     "BACKGROUND_PROCESS_ENABLED" = "false"
+    "TRANSLATION_ON_INGEST_ENABLED" = "false"
 }
 
 function Start-PixelNewsProcess($name, $module, $port, $extraEnv = @{}) {

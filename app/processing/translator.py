@@ -96,12 +96,12 @@ class ArticleTranslator:
         cache_key = (self.settings.translation_provider.lower(), source_language, clipped)
         if cache_key in _TRANSLATION_CACHE:
             return _TRANSLATION_CACHE[cache_key]
-        if self.llm_client.is_available():
+        provider = self.settings.translation_provider.lower()
+        if provider in {"ollama", "llm", "openai", "openai_compatible"} and self.llm_client.is_available():
             translated = self._translate_with_llm(clipped, source_language)
             if translated:
                 _TRANSLATION_CACHE[cache_key] = translated
                 return translated
-        provider = self.settings.translation_provider.lower()
         if provider == "google":
             translated = self._translate_with_google(clipped, source_language)
             if translated:

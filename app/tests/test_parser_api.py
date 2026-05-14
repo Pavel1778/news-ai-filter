@@ -8,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 import app.api.routes.parser as parser_routes
 from app.api.dependencies import db_session
 from app.db.base import Base
+from app.ingestion.parsers.telegram_parser import _telegram_web_image_url
 from app.main import app
 from app.models import news, parser, preferences, source, user, user_events  # noqa: F401
 
@@ -54,3 +55,16 @@ def test_parser_run_accepts_preset_and_passes_it_to_ingestion(monkeypatch):
     finally:
         parser_routes._release_parser_lock(parser_routes._parser_lock_path(parser_routes.get_settings()))
         app.dependency_overrides.clear()
+
+
+def test_telegram_web_fallback_prefers_real_post_image_over_emoji():
+    chunk = """
+    <div class="tgme_widget_message">
+      <div style="background-image:url('//telegram.org/img/emoji/40/F09F8C8D.png')"></div>
+      <a class="tgme_widget_message_photo_wrap"
+         style="background-image:url('https://cdn4.telesco.pe/file/news-photo.jpg')"></a>
+      <img src="https://cdn4.telesco.pe/file/channel-avatar.jpg">
+    </div>
+    """
+
+    assert _telegram_web_image_url(chunk) == "https://cdn4.telesco.pe/file/news-photo.jpg"

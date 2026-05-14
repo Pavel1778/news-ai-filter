@@ -181,6 +181,10 @@
       box-shadow: none;
       opacity: .7;
     }
+    #apply.is-loading {
+      cursor: progress;
+      filter: saturate(.95);
+    }
     .app {
       width: min(100%, 760px);
       min-height: 100vh;
@@ -365,6 +369,7 @@
       z-index: 20;
       animation: panelIn .14s ease both;
       transition: background .35s ease, border-color .35s ease, box-shadow .35s ease;
+      view-transition-name: none;
     }
     .profile-menu.open {
       display: grid;
@@ -405,12 +410,44 @@
       color: var(--button-primary-text);
       filter: brightness(1.08) saturate(1.05);
     }
+    .profile-menu button.section-active {
+      background: color-mix(in srgb, var(--blue) 18%, transparent);
+      border-color: color-mix(in srgb, var(--blue) 28%, transparent);
+      color: var(--ink);
+      font-weight: 820;
+    }
+    .profile-menu button.section-active::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 7px;
+      border-radius: 999px;
+      background: var(--blue);
+      vertical-align: middle;
+    }
     .profile-menu .theme-toggle {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       overflow: hidden;
+      view-transition-name: none;
+    }
+    .profile-menu #profile-feed {
+      order: 10;
+    }
+    .profile-menu #profile-recommendations {
+      order: 30;
+    }
+    .profile-menu #profile-fav {
+      order: 50;
+    }
+    .profile-menu #theme-toggle {
+      order: 80;
+    }
+    .profile-menu #logout-button {
+      order: 90;
     }
     .theme-toggle-text {
       min-width: 0;
@@ -429,6 +466,7 @@
       color: var(--button-primary);
       position: relative;
       transition: transform .32s cubic-bezier(.22, .8, .24, 1), background .3s ease, color .3s ease;
+      view-transition-name: none;
     }
     .theme-icon-wrap .icon-svg {
       position: absolute;
@@ -512,6 +550,10 @@
     }
     .quick-presets button.mode-button {
       font-weight: 800;
+    }
+    .app.recommendations-active .quick-presets,
+    .app.recommendations-active .feed-strip {
+      display: none;
     }
     .feed-strip {
       margin-top: 9px;
@@ -667,6 +709,26 @@
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 8px;
     }
+    .telegram-connect-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .telegram-connect.connected .telegram-connect-row,
+    .telegram-connect.connected .telegram-code-row {
+      display: none;
+    }
+    .telegram-connect:not(.connected) #telegram-load-dialogs,
+    .telegram-connect:not(.connected) #telegram-logout {
+      display: none;
+    }
+    .recommendations-panel:not(.telegram-ready) .source-search,
+    .recommendations-panel:not(.telegram-ready) .source-grid,
+    .recommendations-panel:not(.telegram-ready) .recommendations-note {
+      display: none;
+    }
     .telegram-code-row {
       display: none;
       grid-template-columns: minmax(0, 120px) minmax(0, 1fr) auto;
@@ -777,6 +839,13 @@
       display: block;
       transition: transform .45s ease, filter .45s ease;
     }
+    .article-image video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background: #050505;
+    }
     .article:hover .article-image img {
       transform: scale(1.045);
       filter: saturate(1.08) contrast(1.03);
@@ -800,6 +869,19 @@
     }
     .article-body {
       padding: 15px;
+    }
+    .source-badge {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      margin: 0 0 10px;
+      border: 1px solid color-mix(in srgb, var(--blue) 42%, var(--button-border));
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--blue) 12%, var(--card));
+      color: var(--blue);
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 800;
     }
     .article h2 {
       margin: 0 0 10px;
@@ -1175,6 +1257,61 @@
       resize: vertical;
       line-height: 1.35;
     }
+    .post-limit-label {
+      align-content: start;
+    }
+    .post-limit-control {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr) 38px;
+      gap: 6px;
+      padding: 5px;
+      border: 1px solid color-mix(in srgb, var(--blue) 24%, var(--line));
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--input-bg) 86%, var(--blue) 8%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px rgba(24, 24, 22, .08);
+    }
+    .post-limit-control button {
+      min-height: 34px;
+      padding: 0;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: 850;
+      box-shadow: none;
+    }
+    .post-limit-control input {
+      min-width: 0;
+      height: 34px;
+      border: 0;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--card) 82%, transparent);
+      color: var(--ink);
+      text-align: center;
+      font-size: 16px;
+      font-weight: 850;
+      outline: none;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 34%, transparent);
+    }
+    .post-limit-control input:focus {
+      box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--blue) 62%, transparent);
+    }
+    .post-limit-presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-top: 5px;
+    }
+    .post-limit-presets button {
+      min-height: 28px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 12px;
+      box-shadow: none;
+    }
+    .post-limit-presets button.active {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+      border-color: color-mix(in srgb, var(--blue) 58%, var(--button-border));
+    }
     label {
       display: grid;
       gap: 4px;
@@ -1312,27 +1449,557 @@
       line-height: 1.35;
       background: var(--card);
     }
+
+    /* Editorial Contrast redesign. Rollback file:
+       app/frontend/minimal_feed_page.before_editorial_redesign.html */
+    :root {
+      --paper: #f4f1ea;
+      --paper-glass: rgba(244, 241, 234, .94);
+      --ink: #111827;
+      --muted: #4b5563;
+      --line: #8492a6;
+      --soft: #ece7de;
+      --green: #20735c;
+      --red: #a2281e;
+      --blue: #0e1a2b;
+      --violet: #4b5563;
+      --mint: #20735c;
+      --card: #ffffff;
+      --gold: #a2281e;
+      --coral: #a2281e;
+      --shadow: 0 16px 34px rgba(17, 24, 39, .09);
+      --button-shadow: none;
+      --page-bg:
+        linear-gradient(90deg, rgba(132, 146, 166, .10) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(132, 146, 166, .08) 1px, transparent 1px),
+        #f4f1ea;
+      --texture: radial-gradient(circle at 1px 1px, rgba(17, 24, 39, .08) 1px, transparent 0);
+      --app-bg: #f4f1ea;
+      --app-accent-bg: none;
+      --header-bg: #163b5c;
+      --button-bg: #ffffff;
+      --button-hover: #f4f1ea;
+      --button-hover-text: #111827;
+      --button-border: rgba(132, 146, 166, .55);
+      --button-radius: 10px;
+      --button-primary: #a2281e;
+      --button-primary-text: #ffffff;
+      --input-bg: #ffffff;
+      --text-soft: #4b5563;
+      --thin-line: rgba(132, 146, 166, .28);
+      --glass-panel: #ffffff;
+      --modal-tint: rgba(14, 26, 43, .26);
+      --card-glow: transparent;
+      --font-ui: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-head: "PT Serif", Georgia, "Times New Roman", serif;
+    }
+    html[data-theme="dark"] {
+      --paper: #0b0f14;
+      --paper-glass: rgba(11, 15, 20, .94);
+      --ink: #f9fafb;
+      --muted: #d0d5dd;
+      --line: #667085;
+      --soft: #101828;
+      --green: #93c5fd;
+      --red: #ef6b5b;
+      --blue: #93c5fd;
+      --card: #101828;
+      --gold: #ef6b5b;
+      --coral: #ef6b5b;
+      --shadow: 0 18px 38px rgba(0, 0, 0, .34);
+      --page-bg:
+        linear-gradient(90deg, rgba(102, 112, 133, .16) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(102, 112, 133, .12) 1px, transparent 1px),
+        #0b0f14;
+      --texture: radial-gradient(circle at 1px 1px, rgba(249, 250, 251, .08) 1px, transparent 0);
+      --app-bg: #0b0f14;
+      --header-bg: #13283f;
+      --button-bg: #101828;
+      --button-hover: #172033;
+      --button-hover-text: #f9fafb;
+      --button-border: rgba(208, 213, 221, .26);
+      --button-primary: #a2281e;
+      --input-bg: #101828;
+      --text-soft: #d0d5dd;
+      --thin-line: rgba(102, 112, 133, .34);
+      --glass-panel: #101828;
+    }
+    html {
+      background: var(--paper);
+    }
+    body {
+      background: var(--page-bg);
+      background-size: 56px 56px, 56px 56px, auto;
+      color: var(--ink);
+      font-family: var(--font-ui);
+      animation: none;
+    }
+    body::before {
+      opacity: .18;
+      background-size: 12px 12px;
+    }
+    button {
+      min-height: 38px;
+      border-width: 1px;
+      border-radius: var(--button-radius);
+      font-weight: 700;
+      box-shadow: none;
+    }
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      border-color: var(--red);
+      box-shadow: none;
+      filter: none;
+    }
+    button.primary,
+    button.primary:hover:not(:disabled) {
+      background: var(--button-primary);
+      color: var(--button-primary-text);
+      border-color: var(--button-primary);
+    }
+    .app {
+      width: min(100% - 24px, 1184px);
+      background: var(--app-bg);
+      border: 0;
+      box-shadow: none;
+    }
+    .app::before {
+      display: none;
+    }
+    header {
+      padding: 20px 20px 16px;
+      background: var(--header-bg);
+      border: 1px solid rgba(255, 255, 255, .10);
+      border-top: 0;
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(14, 26, 43, .12);
+    }
+    .top {
+      margin-bottom: 8px;
+      align-items: flex-start;
+    }
+    h1 {
+      padding-left: 0;
+      font-family: var(--font-head);
+      font-size: clamp(34px, 5vw, 44px);
+      line-height: 1.02;
+      letter-spacing: 0;
+      color: #ffffff;
+    }
+    h1::before {
+      display: none;
+    }
+    .onboarding h1 {
+      color: var(--ink);
+      font-family: var(--font-head);
+    }
+    .edition-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0 0 14px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, .16);
+      color: rgba(255, 255, 255, .72);
+      font-size: 13px;
+      font-weight: 750;
+      text-transform: uppercase;
+    }
+    .top-right .status {
+      color: rgba(255, 255, 255, .72);
+      font-weight: 650;
+    }
+    .auth-actions button,
+    .auth-user button,
+    .icon-button {
+      background: transparent;
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, .24);
+    }
+    .auth-actions button:hover:not(:disabled),
+    .auth-user button:hover:not(:disabled),
+    .icon-button:hover:not(:disabled) {
+      color: #ffffff;
+      background: rgba(255, 255, 255, .08);
+      border-color: rgba(255, 255, 255, .44);
+    }
+    .profile-button {
+      background: #ffffff;
+      color: #0e1a2b;
+      border: 0;
+      box-shadow: none;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 44px;
+      gap: 10px;
+      align-items: stretch;
+      margin-bottom: 12px;
+    }
+    .preset-line {
+      grid-template-columns: minmax(0, 1fr) 124px;
+      gap: 10px;
+    }
+    .preset-line input {
+      min-height: 42px;
+      border-radius: 10px;
+      border-color: transparent;
+      background: #ffffff;
+      color: #111827;
+      box-shadow: none;
+    }
+    .preset-line input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--red);
+      box-shadow: 0 0 0 3px rgba(162, 40, 30, .18);
+    }
+    .breaking-strip {
+      display: none;
+    }
+    .breaking-strip b {
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      font-size: 12px;
+    }
+    .quick-presets {
+      margin: 0;
+      padding-bottom: 0;
+      gap: 4px;
+      border-top: 1px solid rgba(255, 255, 255, .14);
+      padding-top: 10px;
+    }
+    .quick-presets button {
+      min-height: 36px;
+      padding: 0 13px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: rgba(255, 255, 255, .78);
+      box-shadow: none;
+      text-transform: uppercase;
+      font-size: 12px;
+      letter-spacing: .02em;
+    }
+    .quick-presets button:hover:not(:disabled) {
+      color: #ffffff;
+      background: rgba(255, 255, 255, .08);
+      transform: none;
+    }
+    .quick-presets button.primary,
+    .quick-presets button.primary:hover:not(:disabled) {
+      background: rgba(255, 255, 255, .08);
+      color: #ffffff;
+      border-bottom: 3px solid var(--red);
+    }
+    .feed-strip {
+      display: none;
+    }
+    main {
+      padding: 24px 0 42px;
+      overflow: visible;
+    }
+    .feed {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .article {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      margin: 0;
+      align-self: start;
+      break-inside: auto;
+      background: var(--card);
+      border: 1px solid rgba(132, 146, 166, .34);
+      border-radius: 12px;
+      box-shadow: 0 6px 18px rgba(17, 24, 39, .06);
+      overflow: hidden;
+      animation: cardIn .22s ease both;
+    }
+    .article::before {
+      width: 4px;
+      background: linear-gradient(180deg, var(--red), #d9a441, var(--red));
+      background-size: 100% 220%;
+      opacity: .85;
+      transform: scaleY(1);
+      animation: articleStripeFlow 3.2s linear infinite;
+    }
+    .article:hover {
+      transform: translateY(-2px);
+      border-color: rgba(162, 40, 30, .42);
+      box-shadow: 0 12px 28px rgba(17, 24, 39, .10);
+    }
+    .article-image {
+      flex: 0 0 auto;
+      aspect-ratio: 4 / 3;
+      border-bottom: 1px solid rgba(132, 146, 166, .30);
+      background: #ece7de;
+    }
+    .article:hover .article-image img {
+      transform: scale(1.018);
+      filter: contrast(1.02);
+    }
+    .article-image.placeholder {
+      background:
+        linear-gradient(135deg, rgba(14, 26, 43, .08), rgba(162, 40, 30, .10)),
+        #ece7de;
+    }
+    .article-image.placeholder span {
+      border-radius: 0;
+      border-color: rgba(132, 146, 166, .48);
+      color: #111827;
+      background: #ffffff;
+    }
+    .article-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 22px 24px 20px;
+    }
+    .article-meta-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 750;
+      text-transform: uppercase;
+    }
+    .article-meta-line .rubric {
+      color: var(--red);
+    }
+    .source-badge {
+      margin-bottom: 10px;
+      border-radius: 0;
+      border-color: rgba(132, 146, 166, .35);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    .article h2 {
+      margin: 0 0 12px;
+      font-family: var(--font-head);
+      font-size: clamp(22px, 2vw, 26px);
+      line-height: 1.22;
+      font-weight: 800;
+      letter-spacing: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .description {
+      margin: 0;
+      color: var(--text-soft);
+      font-size: 16px;
+      line-height: 1.56;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .article.summary-medium .description {
+      -webkit-line-clamp: 8;
+    }
+    .article.summary-detailed .description {
+      -webkit-line-clamp: 10;
+    }
+    .theses {
+      display: none;
+    }
+    .actions {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(132, 146, 166, .26);
+      align-items: center;
+    }
+    .actions a {
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+      text-decoration-color: var(--red);
+    }
+    .small-actions button {
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: transparent;
+      color: var(--muted);
+      border-color: rgba(132, 146, 166, .42);
+      box-shadow: none;
+    }
+    .small-actions button:hover:not(:disabled) {
+      color: var(--red);
+      background: rgba(162, 40, 30, .06);
+      transform: none;
+    }
+    .empty {
+      background: var(--card);
+      border-color: rgba(132, 146, 166, .45);
+      border-radius: 12px;
+      padding: 24px;
+    }
+    .recommendations-panel,
+    .panel-card,
+    .auth-card,
+    .onboarding-card {
+      border-radius: 12px;
+      border-color: rgba(132, 146, 166, .35);
+      background: var(--card);
+      box-shadow: 0 10px 26px rgba(17, 24, 39, .08);
+    }
+    .profile-menu {
+      border-color: rgba(132, 146, 166, .35);
+      background: var(--glass-panel);
+      color: var(--ink);
+    }
+    .profile-menu button,
+    .profile-menu button:hover:not(:disabled) {
+      color: var(--ink);
+    }
+    .panel-head .icon-button {
+      width: 36px;
+      min-height: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--button-bg);
+      color: var(--ink);
+      border: 1px solid rgba(132, 146, 166, .55);
+      border-radius: 10px;
+      font-size: 22px;
+      line-height: 1;
+    }
+    .panel-head .icon-button:hover:not(:disabled) {
+      background: rgba(162, 40, 30, .08);
+      color: var(--red);
+      border-color: var(--red);
+    }
+    @keyframes articleStripeFlow {
+      from { background-position: 0 0; }
+      to { background-position: 0 220%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .article::before {
+        animation: none;
+      }
+    }
+    @media (min-width: 700px) {
+      .feed {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+        align-items: start;
+      }
+      .article.has-image {
+        display: block;
+      }
+      .article.has-image .article-image {
+        height: auto;
+        aspect-ratio: 4 / 3;
+        border-right: 0;
+        border-bottom: 1px solid rgba(132, 146, 166, .30);
+      }
+    }
+    @media (min-width: 1180px) {
+      .app {
+        width: min(100% - 72px, 1184px);
+      }
+      header {
+        padding: 22px 24px 16px;
+      }
+      .breaking-strip {
+        margin-left: -24px;
+        margin-right: -24px;
+        padding-left: 24px;
+        padding-right: 24px;
+      }
+      main {
+        padding: 24px 0 46px;
+      }
+      .feed {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 24px;
+        align-items: start;
+      }
+      .article {
+        margin: 0;
+      }
+      .article-body {
+        padding: 24px;
+      }
+    }
+    @media (max-width: 639px) {
+      .app {
+        width: 100%;
+      }
+      header {
+        padding: 16px 14px 14px;
+      }
+      .top {
+        display: grid;
+        grid-template-columns: 1fr auto;
+      }
+      .controls {
+        grid-template-columns: minmax(0, 1fr) 42px;
+      }
+      .preset-line {
+        grid-template-columns: minmax(0, 1fr) 92px;
+      }
+      .breaking-strip {
+        margin-left: -14px;
+        margin-right: -14px;
+        padding: 8px 14px;
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .quick-presets {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+      }
+      main {
+        padding: 16px 0 32px;
+      }
+      .article {
+        border-left: 0;
+        border-right: 0;
+        border-radius: 0;
+        height: auto;
+      }
+      .article-body {
+        padding: 18px;
+      }
+      .description {
+        font-size: 15px;
+        line-height: 1.52;
+      }
+    }
     @media (min-width: 980px) {
       .app,
       .onboarding,
       footer {
-        width: min(100% - 44px, 1180px);
+        width: min(100% - 72px, 1184px);
       }
       .app {
         margin: 0 auto;
       }
       header {
-        padding: 18px 20px 14px;
+        padding: 22px 24px 16px;
       }
       .top {
-        margin-bottom: 12px;
+        margin-bottom: 8px;
       }
       h1 {
-        font-size: 30px;
-      }
-      h1::before {
-        top: 6px;
-        height: 23px;
+        font-size: 44px;
       }
       .controls {
         grid-template-columns: minmax(0, 1fr) 48px;
@@ -1341,34 +2008,43 @@
         grid-template-columns: minmax(0, 1fr) 132px;
       }
       main {
-        padding: 22px 20px 34px;
+        padding: 24px 0 46px;
       }
       .feed {
-        display: block;
-        column-count: 2;
-        column-gap: 18px;
-      }
-      @media (min-width: 1180px) {
-        .feed {
-          column-count: 3;
-        }
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 24px;
+        align-items: stretch;
       }
       .article {
-        display: inline-block;
-        width: 100%;
-        margin: 0 0 18px;
-        break-inside: avoid;
-        page-break-inside: avoid;
+        display: flex;
+        flex-direction: column;
+        align-self: stretch;
+        height: 760px;
+        margin: 0;
+      }
+      .article.has-image {
+        display: flex;
+        flex-direction: column;
+        height: 760px;
       }
       .article.has-image .article-image {
+        flex-basis: auto;
         border-right: 0;
-        border-bottom: 1.5px solid var(--line);
+        border-bottom: 1px solid rgba(132, 146, 166, .30);
       }
       .article-body {
-        padding: 16px 17px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        padding: 24px;
       }
       .article h2 {
-        font-size: 20px;
+        flex: 0 0 auto;
+        min-height: 96px;
+        max-height: 96px;
+        font-size: 26px;
+        line-height: 32px;
       }
       .actions {
         align-items: flex-start;
@@ -1377,7 +2053,56 @@
         justify-content: flex-end;
       }
       .description {
-        font-size: 14px;
+        flex: 1 1 auto;
+        font-size: 16px;
+        min-height: 0;
+      }
+      .article.summary-short .description {
+        -webkit-line-clamp: 4;
+      }
+      .article.summary-medium .description {
+        -webkit-line-clamp: 7;
+      }
+      .article.summary-detailed .description {
+        -webkit-line-clamp: 16;
+      }
+      .article.summary-detailed.has-image .article-image {
+        height: 190px;
+        aspect-ratio: auto;
+        flex: 0 0 190px;
+      }
+      .article.recommendation-card h2 {
+        min-height: 0;
+        max-height: none;
+        display: block;
+        overflow: visible;
+        -webkit-line-clamp: initial;
+        -webkit-box-orient: initial;
+        font-size: 23px;
+        line-height: 29px;
+      }
+      .article.recommendation-card.summary-short .description {
+        -webkit-line-clamp: 6;
+      }
+      .article.recommendation-card.summary-medium .description {
+        -webkit-line-clamp: 10;
+      }
+      .article.recommendation-card.summary-detailed .description {
+        -webkit-line-clamp: 18;
+      }
+      .article-body::after {
+        content: "";
+        display: block;
+        height: 18px;
+        margin-top: -18px;
+        pointer-events: none;
+        background: linear-gradient(180deg, transparent, var(--card));
+      }
+      .actions {
+        flex: 0 0 auto;
+        position: relative;
+        z-index: 1;
+        background: var(--card);
       }
       .theses {
         font-size: 13px;
@@ -1423,7 +2148,7 @@
       <div class="top">
         <h1>PixelNews</h1>
         <div class="top-right">
-          <span class="status" id="status">...</span>
+          <span class="status" id="status"></span>
           <div class="auth-actions" id="auth-actions">
             <button id="login-open">Вход</button>
             <button id="register-open" class="primary">Регистрация</button>
@@ -1451,6 +2176,10 @@
             </div>
           </div>
         </div>
+      </div>
+      <div class="edition-line">
+        <span>Лента дня</span>
+        <span id="edition-date"></span>
       </div>
       <div class="controls">
         <div class="preset-line">
@@ -1480,7 +2209,10 @@
               <div class="telegram-connect-title">Telegram аккаунт</div>
               <div class="telegram-connect-status" id="telegram-status">Подключите аккаунт, чтобы увидеть свои паблики.</div>
             </div>
-            <button id="telegram-load-dialogs" type="button">Мои паблики</button>
+            <div class="telegram-connect-actions">
+              <button id="telegram-load-dialogs" type="button">Мои паблики</button>
+              <button id="telegram-logout" type="button">Выйти из Telegram</button>
+            </div>
           </div>
           <div class="telegram-connect-row">
             <input id="telegram-phone" type="tel" placeholder="+7...">
@@ -1494,7 +2226,7 @@
           <div class="telegram-message" id="telegram-message"></div>
         </div>
         <div class="source-search">
-          <input id="source-search" type="search" placeholder="Найти Telegram/RSS источник">
+          <input id="source-search" type="search" placeholder="Найти свой Telegram-паблик">
           <button id="source-search-button" type="button">Найти</button>
         </div>
         <div class="source-grid" id="source-grid"></div>
@@ -1549,13 +2281,23 @@
         <div class="grid two">
           <label><span>Объем</span>
             <select id="summary-size">
-              <option value="short" selected>Коротко</option>
-              <option value="medium">Средне</option>
+              <option value="short">Коротко</option>
+              <option value="medium" selected>Средне</option>
               <option value="detailed">Подробно</option>
             </select>
           </label>
-          <label><span>Кликбейт</span>
-            <button id="clickbait" class="primary">Удалять</button>
+          <label class="post-limit-label"><span>Количество постов</span>
+            <div class="post-limit-control">
+              <button id="post-limit-minus" type="button" aria-label="Меньше постов">−</button>
+              <input id="post-limit" type="text" inputmode="numeric" value="60" aria-label="Количество постов">
+              <button id="post-limit-plus" type="button" aria-label="Больше постов">+</button>
+            </div>
+            <div class="post-limit-presets" aria-label="Быстрый выбор количества постов">
+              <button type="button" data-post-limit="20">20</button>
+              <button type="button" data-post-limit="40">40</button>
+              <button type="button" data-post-limit="60">60</button>
+              <button type="button" data-post-limit="100">100</button>
+            </div>
           </label>
         </div>
         <div class="grid two ai-control-grid">
@@ -1565,13 +2307,6 @@
           <label class="ai-control" id="ai-mode-label"><span>Режим</span>
             <button disabled>Ollama</button>
           </label>
-        </div>
-        <label><span>Фильтр ленты</span>
-          <textarea id="instruction-panel" placeholder="Например: оставить важное про технологии и экономику, убрать спорт"></textarea>
-        </label>
-        <div class="grid two">
-          <button id="important">Только важное</button>
-          <button id="run">Собрать СМИ</button>
         </div>
         <div class="debug" id="debug"></div>
       </div>
@@ -1652,6 +2387,7 @@
     const startFeedEl = document.querySelector("#start-feed");
     const skipOnboardingEl = document.querySelector("#skip-onboarding");
     const statusEl = document.querySelector("#status");
+    const editionDateEl = document.querySelector("#edition-date");
     const instructionEl = document.querySelector("#instruction");
     const instructionPanelEl = document.querySelector("#instruction-panel");
     const applyEl = document.querySelector("#apply");
@@ -1661,6 +2397,9 @@
     const topicEl = document.querySelector("#topic");
     const periodEl = document.querySelector("#period");
     const summarySizeEl = document.querySelector("#summary-size");
+    const postLimitEl = document.querySelector("#post-limit");
+    const postLimitMinusEl = document.querySelector("#post-limit-minus");
+    const postLimitPlusEl = document.querySelector("#post-limit-plus");
     const clickbaitEl = document.querySelector("#clickbait");
     const importantEl = document.querySelector("#important");
     const runEl = document.querySelector("#run");
@@ -1672,6 +2411,7 @@
     const recommendationsCopyEl = document.querySelector("#recommendations-copy");
     const recommendationsNoteEl = document.querySelector("#recommendations-note");
     const recommendationsRefreshEl = document.querySelector("#recommendations-refresh");
+    const telegramConnectEl = document.querySelector("#telegram-connect");
     const telegramStatusEl = document.querySelector("#telegram-status");
     const telegramPhoneEl = document.querySelector("#telegram-phone");
     const telegramStartEl = document.querySelector("#telegram-start");
@@ -1680,6 +2420,7 @@
     const telegramPasswordEl = document.querySelector("#telegram-password");
     const telegramConfirmEl = document.querySelector("#telegram-confirm");
     const telegramLoadDialogsEl = document.querySelector("#telegram-load-dialogs");
+    const telegramLogoutEl = document.querySelector("#telegram-logout");
     const telegramMessageEl = document.querySelector("#telegram-message");
     const sourceSearchEl = document.querySelector("#source-search");
     const sourceSearchButtonEl = document.querySelector("#source-search-button");
@@ -1729,7 +2470,7 @@
     let presets = [];
     let selectedPreset = localStorage.getItem("pixelnews:preset") || "";
     let activeSearch = localStorage.getItem("pixelnews:search") || "";
-    let feedMode = localStorage.getItem("pixelnews:feedMode") || "important";
+    let feedMode = localStorage.getItem("pixelnews:feedMode") || "all";
     if (localStorage.getItem("pixelnews:quickModesMigrated") !== "true") {
       selectedPreset = "";
       localStorage.removeItem("pixelnews:preset");
@@ -1740,7 +2481,7 @@
       localStorage.removeItem("pixelnews:search");
     }
     let onboardingSelection = new Set();
-    let onlyImportant = true;
+    let onlyImportant = false;
     let removeClickbait = true;
     let aiEditEnabled = false;
     let aiBackendStatus = null;
@@ -1775,26 +2516,21 @@
       themeToggleEl.setAttribute("aria-label", actionLabel);
       themeToggleEl.title = actionLabel;
     }
+
+    function updateProfileMenuLayout() {
+      const tabButtons = {
+        feed: profileFeedEl,
+        recommendations: profileRecommendationsEl,
+        fav: profileFavEl,
+      };
+      Object.entries(tabButtons).forEach(([key, button]) => {
+        button?.classList.toggle("section-active", activeTab === key);
+      });
+    }
+
     function toggleTheme(event) {
       const nextTheme = themeMode === "dark" ? "light" : "dark";
-      const root = document.documentElement;
-      const x = event?.clientX ?? window.innerWidth - 48;
-      const y = event?.clientY ?? 48;
-      root.style.setProperty("--theme-x", `${x}px`);
-      root.style.setProperty("--theme-y", `${y}px`);
-      root.dataset.themeSwitching = nextTheme;
-      const cleanup = () => {
-        root.removeAttribute("data-theme-switching");
-        root.style.removeProperty("--theme-x");
-        root.style.removeProperty("--theme-y");
-      };
-      if (document.startViewTransition) {
-        const transition = document.startViewTransition(() => applyTheme(nextTheme));
-        transition.finished.finally(cleanup);
-      } else {
-        applyTheme(nextTheme);
-        window.setTimeout(cleanup, 580);
-      }
+      applyTheme(nextTheme);
     }
 
     applyTheme(themeMode);
@@ -1814,9 +2550,41 @@
     };
 
     function syncInstruction(source) {
-      if (source === "panel") {
+      if (source === "panel" && instructionPanelEl) {
         localStorage.setItem("pixelnews:instruction", instructionPanelEl.value);
       }
+    }
+
+    function panelInstructionValue() {
+      return instructionPanelEl ? instructionPanelEl.value.trim() : "";
+    }
+
+    function setPanelInstruction(value = "") {
+      if (instructionPanelEl) instructionPanelEl.value = value;
+    }
+
+    function getPostLimit() {
+      const value = Number(String(postLimitEl?.value || localStorage.getItem("pixelnews:postLimit") || 60).replace(/\D+/g, ""));
+      const rounded = Math.round((Number.isFinite(value) ? value : 60) / 5) * 5;
+      return String(Math.max(5, Math.min(100, rounded || 60)));
+    }
+
+    function setPostLimit(value, reload = false) {
+      if (!postLimitEl) return;
+      postLimitEl.value = String(Math.max(5, Math.min(100, Math.round(Number(value || 60) / 5) * 5)));
+      localStorage.setItem("pixelnews:postLimit", postLimitEl.value);
+      renderPostLimitPresets();
+      if (reload) {
+        if (activeTab === "recommendations") loadRecommendations();
+        else loadFeed();
+      }
+    }
+
+    function renderPostLimitPresets() {
+      const current = getPostLimit();
+      document.querySelectorAll("[data-post-limit]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.postLimit === current);
+      });
     }
 
     function renderActiveState() {
@@ -1845,6 +2613,20 @@
       aiEditEl.classList.toggle("primary", aiEditEnabled);
     }
 
+    function setSearchButtonState(state = "idle") {
+      if (!applyEl) return;
+      const labels = {
+        idle: "Найти",
+        loading: "Загрузка...",
+        parsing: "Сбор..."
+      };
+      const busy = state !== "idle";
+      applyEl.textContent = labels[state] || labels.idle;
+      applyEl.disabled = busy;
+      applyEl.classList.toggle("is-loading", busy);
+      applyEl.setAttribute("aria-busy", busy ? "true" : "false");
+    }
+
     async function clearActiveFilter() {
       selectedPreset = "";
       feedMode = "all";
@@ -1852,7 +2634,7 @@
       topicEl.value = "";
       localStorage.removeItem("pixelnews:preset");
       localStorage.setItem("pixelnews:feedMode", feedMode);
-      importantEl.classList.remove("primary");
+      importantEl?.classList.remove("primary");
       renderPresetButtons();
       await savePreferences([]);
       await loadFeed(false);
@@ -2115,7 +2897,7 @@
       feedMode = "all";
       activeSearch = "";
       instructionEl.value = "";
-      instructionPanelEl.value = "";
+      setPanelInstruction("");
       localStorage.removeItem("pixelnews:search");
       localStorage.removeItem("pixelnews:instruction");
       localStorage.setItem("pixelnews:preset", selectedPreset);
@@ -2123,10 +2905,13 @@
       topicEl.value = "";
       periodEl.value = "last_24h";
       onlyImportant = Boolean(preset.only_important);
-      importantEl.classList.toggle("primary", onlyImportant);
+      importantEl?.classList.toggle("primary", onlyImportant);
       await savePreferences([key, ...(preset.topics || [])]);
       renderPresetButtons();
-      if (shouldLoad) await loadFeed();
+      if (shouldLoad) {
+        if (activeTab === "recommendations") await loadRecommendations();
+        else await loadFeed();
+      }
     }
 
     const feedModes = [
@@ -2141,16 +2926,19 @@
       topicEl.value = "";
       activeSearch = "";
       instructionEl.value = "";
-      instructionPanelEl.value = "";
+      setPanelInstruction("");
       localStorage.setItem("pixelnews:feedMode", feedMode);
       localStorage.removeItem("pixelnews:preset");
       localStorage.removeItem("pixelnews:search");
       localStorage.removeItem("pixelnews:instruction");
       onlyImportant = key === "important";
-      importantEl.classList.toggle("primary", onlyImportant);
+      importantEl?.classList.toggle("primary", onlyImportant);
       if (periodEl.value === "all") periodEl.value = "last_24h";
       renderPresetButtons();
-      if (shouldLoad) await loadFeed();
+      if (shouldLoad) {
+        if (activeTab === "recommendations") await loadRecommendations();
+        else await loadFeed();
+      }
     }
 
     function showOnboardingIfNeeded() {
@@ -2202,10 +2990,17 @@
       document.querySelectorAll("img[data-fallback]").forEach((img) => {
         img.addEventListener("error", () => {
           const fallback = img.dataset.fallback;
-          if (fallback && img.src !== fallback) {
+          if (fallback && img.src !== fallback && img.dataset.fallbackTried !== "true") {
+            img.dataset.fallbackTried = "true";
             img.src = fallback;
+            return;
           }
-        }, { once: true });
+          const wrapper = img.closest(".article-image");
+          if (wrapper) {
+            wrapper.classList.add("placeholder");
+            wrapper.innerHTML = `<span>${escapeHtml(img.dataset.topic || "news")}</span>`;
+          }
+        });
       });
     }
 
@@ -2215,6 +3010,8 @@
       tabRecommendationsEl?.classList.toggle("active", tab === "recommendations");
       tabFavEl?.classList.toggle("active", tab === "fav");
       recommendationsPanelEl.classList.toggle("open", tab === "recommendations");
+      appEl.classList.toggle("recommendations-active", tab === "recommendations");
+      updateProfileMenuLayout();
     }
 
     function authHeaders(extra = {}) {
@@ -2232,22 +3029,38 @@
       statusEl.textContent = "Рекомендации";
       render();
       const recommendationStatus = await loadRecommendationStatus();
-      if (recommendationStatus?.telegram_connected) {
+      if (!recommendationStatus?.telegram_connected) {
+        resetRecommendationState();
+        render();
+        recommendationsCopyEl.textContent = "Подключите Telegram в профиле рекомендаций, чтобы выбрать свои публичные каналы.";
+        statusEl.textContent = "0/0";
+        return;
+      }
+      if (!recommendationSources.length) {
         await loadTelegramDialogs();
       } else {
-        await loadRecommendationSources();
+        renderRecommendationSources();
       }
+      const recommendationPeriod = ["today", "last_24h", "all"].includes(periodEl.value) ? "last_7d" : periodEl.value;
       const params = new URLSearchParams({
-        period: periodEl.value === "all" ? "last_24h" : periodEl.value,
+        period: recommendationPeriod,
         summary_size: summarySizeEl.value,
-        limit: "60"
+        feed_mode: feedMode,
+        remove_clickbait: removeClickbait ? "true" : "false",
+        limit: getPostLimit()
       });
+      if (activeSearch) params.set("q", activeSearch);
+      if (selectedPreset) params.set("preset", selectedPreset);
+      if (topicEl.value) params.set("topic", topicEl.value);
       const response = await fetch(`/recommendations/feed?${params}`, {
         headers: authHeaders()
       });
       const payload = response.ok ? await response.json() : { items: [], total: 0, selected_sources_count: 0, mode: "global_preview" };
       const selectedCount = payload.selected_sources_count || recommendationSelectedSources.size;
-      articles = selectedCount ? (payload.items || []).filter((item) => !hiddenLocal.has(item.id)) : [];
+      const selectedSourceIds = new Set((payload.selected_source_ids || [...recommendationSelectedSources]).map(Number));
+      articles = selectedCount
+        ? (payload.items || []).filter((item) => !hiddenLocal.has(item.id) && (!selectedSourceIds.size || selectedSourceIds.has(Number(item.source_id))))
+        : [];
       recommendationsCopyEl.textContent = selectedCount
         ? `Персональная лента по ${selectedCount} выбранным источникам.`
         : "Выберите Telegram/RSS источники, и здесь появится персональная лента.";
@@ -2262,10 +3075,31 @@
       const response = await fetch("/recommendations/status", { headers: authHeaders() });
       if (!response.ok) return null;
       const payload = await response.json();
-      telegramStatusEl.textContent = payload.telegram_connected
-        ? `Telegram подключен · выбрано источников: ${payload.selected_sources_count || 0}`
-        : "Подключите аккаунт, чтобы увидеть свои паблики.";
+      renderTelegramConnection(payload);
       return payload;
+    }
+
+    function renderTelegramConnection(payload = {}) {
+      const connected = Boolean(payload.telegram_connected);
+      telegramConnectEl.classList.toggle("connected", connected);
+      recommendationsPanelEl.classList.toggle("telegram-ready", connected);
+      const titleEl = telegramConnectEl.querySelector(".telegram-connect-title");
+      titleEl.textContent = connected ? "Профиль Telegram" : "Telegram аккаунт";
+      telegramStatusEl.textContent = connected
+        ? `Подключен${payload.telegram_phone_masked ? ` · ${payload.telegram_phone_masked}` : ""} · выбрано источников: ${payload.selected_sources_count || 0}`
+        : "Подключите аккаунт, чтобы увидеть свои паблики.";
+      if (connected) {
+        telegramCodeRowEl.classList.remove("open");
+      }
+    }
+
+    function resetRecommendationState() {
+      recommendationSources = [];
+      recommendationSelectedSources = new Set();
+      sourceGridEl.innerHTML = "";
+      recommendationsNoteEl.textContent = "";
+      telegramMessageEl.textContent = "";
+      renderTelegramConnection({ telegram_connected: false, selected_sources_count: 0 });
     }
 
     async function startTelegramAuth() {
@@ -2276,6 +3110,9 @@
       }
       telegramStartEl.disabled = true;
       telegramMessageEl.textContent = "Отправляю код...";
+      telegramCodeEl.value = "";
+      telegramPasswordEl.value = "";
+      telegramCodeRowEl.classList.remove("open");
       try {
         const response = await fetch("/recommendations/telegram/start", {
           method: "POST",
@@ -2323,7 +3160,8 @@
         await loadRecommendationStatus();
       } catch (error) {
         telegramMessageEl.textContent = error.message || "Не удалось подключить Telegram.";
-        if (String(error.message || "").toLowerCase().includes("устарел")) {
+        const lowerMessage = String(error.message || "").toLowerCase();
+        if (lowerMessage.includes("устарел") || lowerMessage.includes("получить код")) {
           telegramCodeEl.value = "";
           telegramCodeRowEl.classList.remove("open");
           telegramPhoneEl.focus();
@@ -2353,6 +3191,31 @@
       }
     }
 
+    async function logoutTelegram() {
+      telegramLogoutEl.disabled = true;
+      telegramMessageEl.textContent = "Отключаю Telegram...";
+      try {
+        const response = await fetch("/recommendations/telegram/logout", {
+          method: "POST",
+          headers: authHeaders()
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || "Не удалось выйти из Telegram");
+        resetRecommendationState();
+        telegramPhoneEl.value = "";
+        telegramCodeEl.value = "";
+        telegramPasswordEl.value = "";
+        articles = [];
+        recommendationsCopyEl.textContent = "Telegram отключен. Чтобы вернуть рекомендации, снова введите номер.";
+        statusEl.textContent = "0/0";
+        render();
+      } catch (error) {
+        telegramMessageEl.textContent = error.message || "Не удалось отключить Telegram.";
+      } finally {
+        telegramLogoutEl.disabled = false;
+      }
+    }
+
     async function loadRecommendationSources() {
       const params = new URLSearchParams({ limit: "120" });
       const q = sourceSearchEl.value.trim();
@@ -2378,10 +3241,14 @@
       sourceGridEl.innerHTML = recommendationSources.map((source) => {
         const selected = recommendationSelectedSources.has(source.id);
         const username = source.username ? `@${source.username}` : source.type;
+        const recentCount = Number(source.recent_articles || 0);
+        const activityLabel = recentCount
+          ? `${recentCount} за неделю`
+          : (source.last_success_at ? "нет свежих за неделю" : "еще не собирали");
         return `
           <button class="source-card ${selected ? "selected" : ""}" data-source-id="${source.id}" type="button">
             <strong>${escapeHtml(source.title || source.name || username)}</strong>
-            <span>${escapeHtml(username)} · ${source.recent_articles || 0} за неделю</span>
+            <span>${escapeHtml(username)} · ${escapeHtml(activityLabel)}</span>
           </button>
         `;
       }).join("");
@@ -2406,11 +3273,24 @@
 
     async function saveRecommendationSources() {
       if (!currentUser) return;
-      await fetch("/recommendations/sources", {
+      telegramMessageEl.textContent = recommendationSelectedSources.size
+        ? "Сохраняю выбор и собираю первые посты..."
+        : "Сохраняю выбор...";
+      const response = await fetch("/recommendations/sources", {
         method: "POST",
         headers: authHeaders({ "content-type": "application/json" }),
         body: JSON.stringify({ source_ids: [...recommendationSelectedSources] })
       });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        telegramMessageEl.textContent = payload.detail || "Не удалось сохранить источники.";
+        return;
+      }
+      const created = payload.warmup?.parser?.articles_created || 0;
+      const processed = payload.warmup?.processing?.processed || 0;
+      telegramMessageEl.textContent = created || processed
+        ? `Источник сохранен. Новых постов: ${processed || created}.`
+        : "Источник сохранен. Если публикаций пока 0, у канала нет свежих доступных постов или Telegram ограничил чтение.";
     }
 
     function hasUserFeedIntent() {
@@ -2428,13 +3308,14 @@
       feedMode = "all";
       onlyImportant = false;
       topicEl.value = "";
-      periodEl.value = "all";
+      periodEl.value = "today";
       instructionEl.value = activeSearch;
-      instructionPanelEl.value = "";
+      setPanelInstruction("");
+      localStorage.setItem("pixelnews:search", activeSearch);
       localStorage.removeItem("pixelnews:preset");
       localStorage.removeItem("pixelnews:instruction");
       localStorage.setItem("pixelnews:feedMode", feedMode);
-      importantEl.classList.remove("primary");
+      importantEl?.classList.remove("primary");
       renderPresetButtons();
       renderActiveState();
     }
@@ -2457,15 +3338,22 @@
 
     function articleTemplate(article) {
       const fact = article.fact_check || {};
-      const media = isStickerLikeUrl(article.selected_media?.public_url || "") ? null : article.selected_media;
+      const selectedMedia = isStickerLikeUrl(article.selected_media?.public_url || "") ? null : article.selected_media;
+      const selectedMediaUrl = selectedMedia?.public_url || "";
+      const selectedMime = selectedMedia?.mime_type || "";
+      const videoUrl = selectedMediaUrl && selectedMime.startsWith("video/") ? selectedMediaUrl : "";
+      const media = videoUrl ? null : selectedMedia;
       const rawImageUrl = media?.public_url || article.image_url;
       const imageUrl = isStickerLikeUrl(rawImageUrl) ? "" : rawImageUrl;
       const fallbackImageUrl = isStickerLikeUrl(article.fallback_image_url || "") ? imageUrl : (article.fallback_image_url || imageUrl);
-      const image = imageUrl
-        ? `<div class="article-image"><img src="${escapeHtml(imageUrl)}" data-fallback="${escapeHtml(fallbackImageUrl || "")}" alt=""></div>`
+      const image = videoUrl
+        ? `<div class="article-image has-video"><video src="${escapeHtml(videoUrl)}" controls preload="metadata" playsinline></video></div>`
+        : imageUrl
+        ? `<div class="article-image"><img src="${escapeHtml(imageUrl)}" data-fallback="${escapeHtml(fallbackImageUrl || "")}" data-topic="${escapeHtml(article.topic || "news")}" alt=""></div>`
         : `<div class="article-image placeholder"><span>${escapeHtml(article.topic || "news")}</span></div>`;
       const title = stripEmoji(article.title);
-      const summary = stripEmoji(article.summary || (article.bullet_points || [])[0] || "");
+      const rawSummary = stripEmoji(article.summary || (article.bullet_points || [])[0] || "");
+      const summary = meaningfulCardText(rawSummary, summarySizeEl.value || "medium");
       const points = cleanBulletPoints(article.bullet_points || [summary], [title, summary]);
       const theses = points.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
       const thesesBlock = theses ? `<ul class="theses">${theses}</ul>` : "";
@@ -2473,10 +3361,20 @@
       const favText = favorites.includes(article.id) ? "Сохранено" : "Сохранить";
       const aiNote = "";
       const reason = "";
+      const rubric = String(article.topic || "новости").replace(/_/g, " ");
+      const publishedLabel = article.published_at ? fmtTime(article.published_at) : "";
+      const sourceBadge = activeTab === "recommendations"
+        ? `<div class="source-badge">Источник: ${escapeHtml(article.source?.title || article.source?.username || "выбранный канал")}</div>`
+        : "";
       return `
-        <article class="article ${imageUrl ? "has-image" : ""}">
+        <article class="article ${activeTab === "recommendations" ? "recommendation-card" : ""} ${imageUrl || videoUrl ? "has-image" : ""} summary-${escapeHtml(summarySizeEl.value || "medium")}">
           ${image}
           <div class="article-body">
+            ${sourceBadge}
+            <div class="article-meta-line">
+              <span class="rubric">${escapeHtml(rubric)}</span>
+              <time>${escapeHtml(publishedLabel)}</time>
+            </div>
             <h2>${escapeHtml(title)}</h2>
             <p class="description">${description}</p>
             ${thesesBlock}
@@ -2507,6 +3405,22 @@
           </div>
         </article>
       `;
+    }
+
+    function meaningfulCardText(text, mode = "medium") {
+      const clean = String(text || "").replace(/\s+/g, " ").trim();
+      if (!clean) return "";
+      const limits = { short: 360, medium: 620, detailed: 1350 };
+      const limit = limits[mode] || limits.medium;
+      if (clean.length <= limit) return clean;
+      const slice = clean.slice(0, limit);
+      const ends = [". ", "! ", "? "].map((mark) => slice.lastIndexOf(mark));
+      const bestEnd = Math.max(...ends);
+      if (bestEnd >= Math.min(160, Math.floor(limit * 0.45))) {
+        return slice.slice(0, bestEnd + 1).trim();
+      }
+      const clipped = slice.replace(/\s+\S*$/, "").trim().replace(/[,:;\-]+$/, "");
+      return clipped ? `${clipped}.` : clean.slice(0, limit).trim();
     }
 
     function cleanBulletPoints(points, excludes = []) {
@@ -2563,7 +3477,7 @@
       }
       if (selectedPreset && periodEl.value === "all") periodEl.value = "last_24h";
       onlyImportant = Boolean(profile.only_important);
-      importantEl.classList.toggle("primary", onlyImportant);
+      importantEl?.classList.toggle("primary", onlyImportant);
       renderPresetButtons();
     }
 
@@ -2588,51 +3502,55 @@
         await loadRecommendations();
         return;
       }
-      statusEl.textContent = "Загрузка";
-      const isDateSearch = activeSearch && isDateFeedSearch(activeSearch);
-      const effectivePreset = isDateSearch ? "" : selectedPreset;
-      const effectivePeriod = effectivePreset && !activeSearch && periodEl.value === "all" ? "last_24h" : periodEl.value;
-      const effectiveFeedMode = isDateSearch ? "all" : feedMode;
-      const effectiveOnlyImportant = isDateSearch ? false : (onlyImportant && effectiveFeedMode === "all");
-      const requestLimit = isDateSearch ? "60" : activeSearch ? "30" : effectivePreset ? "20" : "60";
-      const params = new URLSearchParams({
-        period: effectivePeriod,
-        feed_mode: effectiveFeedMode,
-        only_important: effectiveOnlyImportant ? "true" : "false",
-        summary_size: summarySizeEl.value,
-        ai_edit: aiEditEnabled ? "true" : "false",
-        remove_clickbait: removeClickbait ? "true" : "false",
-        limit: requestLimit
-      });
-      if (effectivePreset) params.set("preset", effectivePreset);
-      if (!isDateSearch && topicEl.value) params.set("topic", topicEl.value);
-      if (!activeSearch && !effectivePreset && instructionPanelEl.value.trim()) params.set("instruction", instructionPanelEl.value.trim());
-      if (activeSearch) params.set("q", activeSearch);
-      const endpoint = activeSearch ? "/articles/search" : "/articles";
-      let response = await fetch(`${endpoint}?${params}`);
-      let payload = await response.json();
-      if (activeSearch && !isDateFeedSearch(activeSearch) && (payload.items || []).length === 0) {
-        const fallback = await searchFallback(endpoint, params);
-        if (fallback) {
-          payload = fallback;
-          selectedPreset = "";
-          feedMode = "all";
-          onlyImportant = false;
-          topicEl.value = "";
-          localStorage.removeItem("pixelnews:preset");
-          localStorage.setItem("pixelnews:feedMode", feedMode);
-          importantEl.classList.remove("primary");
+      setSearchButtonState("loading");
+      try {
+        const isDateSearch = activeSearch && isDateFeedSearch(activeSearch);
+        const effectivePreset = isDateSearch ? "" : selectedPreset;
+        const effectivePeriod = effectivePreset && !activeSearch && periodEl.value === "all" ? "last_24h" : periodEl.value;
+        const effectiveFeedMode = isDateSearch ? "all" : feedMode;
+        const effectiveOnlyImportant = isDateSearch ? false : (onlyImportant && effectiveFeedMode === "all");
+        const requestLimit = getPostLimit();
+        const params = new URLSearchParams({
+          period: effectivePeriod,
+          feed_mode: effectiveFeedMode,
+          only_important: effectiveOnlyImportant ? "true" : "false",
+          summary_size: summarySizeEl.value,
+          ai_edit: aiEditEnabled ? "true" : "false",
+          remove_clickbait: removeClickbait ? "true" : "false",
+          limit: requestLimit
+        });
+        if (effectivePreset) params.set("preset", effectivePreset);
+        if (!isDateSearch && topicEl.value) params.set("topic", topicEl.value);
+        if (!activeSearch && !effectivePreset && panelInstructionValue()) params.set("instruction", panelInstructionValue());
+        if (activeSearch) params.set("q", activeSearch);
+        const endpoint = activeSearch ? "/articles/search" : "/articles";
+        let response = await fetch(`${endpoint}?${params}`);
+        let payload = await response.json();
+        if (activeSearch && !isDateFeedSearch(activeSearch) && (payload.items || []).length === 0) {
+          const fallback = await searchFallback(endpoint, params);
+          if (fallback) {
+            payload = fallback;
+            selectedPreset = "";
+            feedMode = "all";
+            onlyImportant = false;
+            topicEl.value = "";
+            localStorage.removeItem("pixelnews:preset");
+            localStorage.setItem("pixelnews:feedMode", feedMode);
+            importantEl?.classList.remove("primary");
+          }
         }
+        if (allowAutoRefresh && shouldAutoRefresh(payload)) {
+          await runParser(false);
+          response = await fetch(`${endpoint}?${params}`);
+          payload = await response.json();
+        }
+        articles = (payload.items || []).filter((item) => !hiddenLocal.has(item.id));
+        statusEl.textContent = `${articles.length}/${payload.total || 0}`;
+        renderActiveState();
+        render();
+      } finally {
+        setSearchButtonState("idle");
       }
-      if (allowAutoRefresh && shouldAutoRefresh(payload)) {
-        await runParser(false);
-        response = await fetch(`${endpoint}?${params}`);
-        payload = await response.json();
-      }
-      articles = (payload.items || []).filter((item) => !hiddenLocal.has(item.id));
-      statusEl.textContent = `${articles.length}/${payload.total || 0}`;
-      renderActiveState();
-      render();
     }
 
     async function searchFallback(endpoint, baseParams) {
@@ -2693,25 +3611,26 @@
     }
 
     async function runParser(reload = true) {
-      runEl.disabled = true;
-      statusEl.textContent = "Сбор";
+      if (runEl) runEl.disabled = true;
+      setSearchButtonState("parsing");
       try {
         const response = await fetch("/parser/run", {
           method: "POST",
           headers: {"content-type": "application/json"},
           body: JSON.stringify({
-            limit: isDateFeedSearch(activeSearch) ? 60 : activeSearch ? 30 : 60,
+            limit: Number(getPostLimit()),
             period: periodEl.value === "all" ? "last_24h" : periodEl.value,
             preset: selectedPreset || null,
             query: activeSearch || null,
-            instruction: instructionPanelEl.value.trim() || null
+            instruction: panelInstructionValue() || null
           })
         });
         const payload = await response.json();
-        statusEl.textContent = response.ok ? `+${payload.articles_created || 0}` : (payload.detail || "ошибка");
+        if (!response.ok) statusEl.textContent = payload.detail || "ошибка";
         if (reload) await loadFeed();
       } finally {
-        runEl.disabled = false;
+        if (runEl) runEl.disabled = false;
+        setSearchButtonState("idle");
         autoRefreshInFlight = false;
       }
     }
@@ -2738,7 +3657,7 @@
           topicEl.value = "";
           localStorage.removeItem("pixelnews:preset");
           localStorage.setItem("pixelnews:feedMode", feedMode);
-          importantEl.classList.remove("primary");
+          importantEl?.classList.remove("primary");
         }
         localStorage.setItem("pixelnews:search", activeSearch);
         if (periodEl.value === "all") periodEl.value = "last_7d";
@@ -2797,20 +3716,29 @@
     }
 
     instructionEl.value = activeSearch;
-    instructionPanelEl.value = localStorage.getItem("pixelnews:instruction") || "";
+    if (editionDateEl) {
+      editionDateEl.textContent = new Intl.DateTimeFormat("ru-RU", {
+        day: "numeric",
+        month: "long",
+        weekday: "long"
+      }).format(new Date());
+    }
+    setPanelInstruction(localStorage.getItem("pixelnews:instruction") || "");
+    setPostLimit(localStorage.getItem("pixelnews:postLimit") || postLimitEl?.value || "60");
     localStorage.removeItem("pixelnews:aiEdit");
-    importantEl.classList.toggle("primary", onlyImportant);
+    importantEl?.classList.toggle("primary", onlyImportant);
+    updateProfileMenuLayout();
     renderActiveState();
     settingsEl.addEventListener("click", () => panelEl.classList.add("open"));
     loginOpenEl.addEventListener("click", () => openAuthModal("login"));
     registerOpenEl.addEventListener("click", () => openAuthModal("register"));
     profileButtonEl.addEventListener("click", (event) => {
       event.stopPropagation();
+      updateProfileMenuLayout();
       profileMenuEl.classList.toggle("open");
     });
     profileFeedEl.addEventListener("click", () => {
       setActiveTab("feed");
-      profileMenuEl.classList.remove("open");
       if (!activeSearch && !selectedPreset) {
         showActualNewsFeed();
         loadFeed(false);
@@ -2819,12 +3747,10 @@
       render();
     });
     profileRecommendationsEl.addEventListener("click", () => {
-      profileMenuEl.classList.remove("open");
       loadRecommendations();
     });
     profileFavEl.addEventListener("click", () => {
       setActiveTab("fav");
-      profileMenuEl.classList.remove("open");
       render();
     });
     themeToggleEl.addEventListener("click", (event) => {
@@ -2838,6 +3764,7 @@
       currentUser = null;
       setActiveTab("feed");
       articles = [];
+      resetRecommendationState();
       localStorage.removeItem("pixelnews:authToken");
       profileMenuEl.classList.remove("open");
       renderAuthState();
@@ -2899,7 +3826,7 @@
     });
     applyEl.addEventListener("click", runSearch);
     instructionEl.addEventListener("keydown", (event) => { if (event.key === "Enter") runSearch(); });
-    instructionPanelEl.addEventListener("input", () => syncInstruction("panel"));
+    instructionPanelEl?.addEventListener("input", () => syncInstruction("panel"));
     topicEl.addEventListener("change", async () => {
       selectedPreset = "";
       feedMode = "all";
@@ -2910,21 +3837,49 @@
       renderPresetButtons();
       renderActiveState();
       await savePreferences();
-      await loadFeed();
+      if (activeTab === "recommendations") await loadRecommendations();
+      else await loadFeed();
     });
-    periodEl.addEventListener("change", loadFeed);
-    summarySizeEl.addEventListener("change", async () => { await savePreferences(); await loadFeed(); });
-    clickbaitEl.addEventListener("click", () => {
+    periodEl.addEventListener("change", () => {
+      if (activeTab === "recommendations") loadRecommendations();
+      else loadFeed();
+    });
+    summarySizeEl.addEventListener("change", async () => {
+      await savePreferences();
+      if (activeTab === "recommendations") await loadRecommendations();
+      else await loadFeed();
+    });
+    postLimitEl?.addEventListener("input", () => {
+      postLimitEl.value = postLimitEl.value.replace(/\D+/g, "").slice(0, 3);
+      renderPostLimitPresets();
+    });
+    postLimitEl?.addEventListener("change", () => {
+      setPostLimit(getPostLimit(), true);
+    });
+    postLimitMinusEl?.addEventListener("click", () => {
+      setPostLimit(Number(getPostLimit()) - 5, true);
+    });
+    postLimitPlusEl?.addEventListener("click", () => {
+      setPostLimit(Number(getPostLimit()) + 5, true);
+    });
+    document.querySelectorAll("[data-post-limit]").forEach((button) => {
+      button.addEventListener("click", () => {
+        setPostLimit(button.dataset.postLimit, true);
+      });
+    });
+    clickbaitEl?.addEventListener("click", () => {
       removeClickbait = !removeClickbait;
       clickbaitEl.classList.toggle("primary", removeClickbait);
       clickbaitEl.textContent = removeClickbait ? "Удалять" : "Показывать";
-      loadFeed();
+      if (activeTab === "recommendations") loadRecommendations();
+      else loadFeed();
     });
-    importantEl.addEventListener("click", async () => {
+    importantEl?.addEventListener("click", async () => {
       onlyImportant = !onlyImportant;
-      importantEl.classList.toggle("primary", onlyImportant);
+      importantEl?.classList.toggle("primary", onlyImportant);
       await savePreferences();
-      await loadFeed();
+      if (activeTab === "recommendations") await loadRecommendations();
+      else await loadFeed();
     });
     aiEditEl.addEventListener("click", async () => {
       aiEditEnabled = !aiEditEnabled;
@@ -2932,7 +3887,7 @@
       renderActiveState();
       await loadFeed();
     });
-    runEl.addEventListener("click", runParser);
+    runEl?.addEventListener("click", runParser);
     document.querySelectorAll("[data-preset]").forEach((button) => {
       button.addEventListener("click", () => {
         instructionEl.value = button.dataset.preset;
@@ -2961,6 +3916,7 @@
     telegramStartEl.addEventListener("click", startTelegramAuth);
     telegramConfirmEl.addEventListener("click", confirmTelegramAuth);
     telegramLoadDialogsEl.addEventListener("click", loadTelegramDialogs);
+    telegramLogoutEl.addEventListener("click", logoutTelegram);
     telegramPhoneEl.addEventListener("keydown", (event) => {
       if (event.key === "Enter") startTelegramAuth();
     });
@@ -2978,9 +3934,7 @@
       await loadPresets();
       await loadProfile();
       showOnboardingIfNeeded();
-      if (!hasUserFeedIntent()) {
-        showActualNewsFeed();
-      }
+      showActualNewsFeed();
       await loadFeed();
     }
     init();

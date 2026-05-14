@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.dependencies import db_session, serialize_media
 from app.config import get_settings
+from app.api.routes.parser import _expire_stale_parser_runs
 from app.ingestion.parsers.telegram_parser import TelegramClientService
 from app.models.news import Article, MediaAsset
 from app.models.parser import ParserError, ParserRun
@@ -33,6 +34,7 @@ def db_status(db: Session = Depends(db_session)) -> dict:
 @router.get("/parser-status")
 def parser_status(db: Session = Depends(db_session)) -> dict:
     settings = get_settings()
+    _expire_stale_parser_runs(db, settings)
     latest_run = db.scalar(select(ParserRun).order_by(ParserRun.started_at.desc()).limit(1))
     latest_success = db.scalar(
         select(ParserRun)
@@ -67,7 +69,18 @@ def parser_status(db: Session = Depends(db_session)) -> dict:
 
 @router.get("/telegram-status")
 async def telegram_status() -> dict:
-    return await TelegramClientService().status()
+    try:
+        import asyncio
+
+        return await asyncio.wait_for(TelegramClientService().status(), timeout=15)
+    except TimeoutError:
+        return {
+            "configured": TelegramClientService().is_configured(),
+            "session_exists": TelegramClientService().session_exists(),
+            "authorized": False,
+            "active_account": None,
+            "last_telegram_error": "TimeoutError",
+        }
 
 
 @router.get("/articles/{article_id}/media", response_model=list[MediaAssetRead])

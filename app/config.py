@@ -31,7 +31,7 @@ def _database_url(value: str) -> str:
     return value
 
 
-@dataclass(frozen=True)
+@dataclass
 class Settings:
     database_url: str = _database_url(os.getenv("DATABASE_URL", "sqlite:///./data/news_ai_filter.db"))
     redis_url: str = os.getenv("REDIS_URL", "redis://localhost:6379/0")
@@ -50,7 +50,8 @@ class Settings:
     telegram_proxy: str | None = os.getenv("TELEGRAM_PROXY") or None
 
     media_storage_path: Path = Path(os.getenv("MEDIA_STORAGE_PATH", "data/processed/media"))
-    parser_limit_per_source: int = _int_env("PARSER_LIMIT_PER_SOURCE", 30)
+    parser_limit_per_source: int = _int_env("PARSER_LIMIT_PER_SOURCE", 80)
+    telegram_recommendation_backfill_limit: int = _int_env("TELEGRAM_RECOMMENDATION_BACKFILL_LIMIT", 80)
     parser_default_period: str = os.getenv("PARSER_DEFAULT_PERIOD", "last_24h")
     parser_schedule_minutes: int = _int_env("PARSER_SCHEDULE_MINUTES", 15)
     parser_engine: str = os.getenv("PARSER_ENGINE", "httpx_selectolax")
@@ -58,6 +59,8 @@ class Settings:
     min_image_width: int = _int_env("MIN_IMAGE_WIDTH", 400)
     min_image_height: int = _int_env("MIN_IMAGE_HEIGHT", 250)
     max_media_file_size_mb: int = _int_env("MAX_MEDIA_SIZE_MB", _int_env("MAX_MEDIA_FILE_SIZE_MB", 8))
+    max_telegram_video_file_size_mb: int = _int_env("MAX_TELEGRAM_VIDEO_SIZE_MB", 64)
+    max_telegram_video_downloads_per_run: int = _int_env("MAX_TELEGRAM_VIDEO_DOWNLOADS_PER_RUN", 1)
     parser_run_min_interval_seconds: int = _int_env("PARSER_RUN_MIN_INTERVAL_SECONDS", 10)
     parser_run_timeout_seconds: int = _int_env("PARSER_RUN_TIMEOUT_SECONDS", 240)
     captcha_provider: str = os.getenv("CAPTCHA_PROVIDER", "local")
@@ -82,6 +85,7 @@ class Settings:
     ai_post_editor_background_batch_size: int = _int_env("AI_POST_EDITOR_BACKGROUND_BATCH_SIZE", 5)
     ai_post_editor_summary_sizes: str = os.getenv("AI_POST_EDITOR_SUMMARY_SIZES", "short")
     translation_enabled: bool = _bool_env("TRANSLATION_ENABLED", True)
+    translation_on_ingest_enabled: bool = _bool_env("TRANSLATION_ON_INGEST_ENABLED", True)
     translation_provider: str = os.getenv("TRANSLATION_PROVIDER", "google")
     translation_timeout_seconds: int = _int_env("TRANSLATION_TIMEOUT_SECONDS", 8)
     translation_on_read_enabled: bool = _bool_env("TRANSLATION_ON_READ_ENABLED", False)
@@ -110,6 +114,10 @@ class Settings:
     @property
     def max_media_file_size_bytes(self) -> int:
         return self.max_media_file_size_mb * 1024 * 1024
+
+    @property
+    def max_telegram_video_file_size_bytes(self) -> int:
+        return self.max_telegram_video_file_size_mb * 1024 * 1024
 
     @property
     def ai_post_editor_summary_size_list(self) -> list[str]:

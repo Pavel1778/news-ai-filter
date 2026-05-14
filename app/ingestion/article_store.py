@@ -25,7 +25,9 @@ class ArticleStore:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.classifier = TopicClassifier()
-        self.summarizer = NewsSummarizer(use_llm=True)
+        # Ingestion must stay fast and deterministic. AI editing/summarization is
+        # warmed by the background editor, not by the parser request itself.
+        self.summarizer = NewsSummarizer(use_llm=False)
         self.translator = ArticleTranslator()
         self.importance = ImportanceScorer()
         self.ranking = RankingService()
@@ -48,13 +50,17 @@ class ArticleStore:
         detected_language = detect_language(f"{title}\n{clean}")
         language = "ru" if detected_language == "ru" else (parsed.language or detected_language)
         summary = parsed.summary or self.summarizer.summarize(clean)
-        translated = self.translator.translate_article(
-            title=title,
-            summary=summary,
-            clean_text=clean,
-            source_language=language,
+        translated = (
+            self.translator.translate_article(
+                title=title,
+                summary=summary,
+                clean_text=clean,
+                source_language=language,
+            )
+            if self.translator.settings.translation_on_ingest_enabled
+            else None
         )
-        if translated.translated:
+        if translated and translated.translated:
             title = translated.title
             summary = translated.summary
             clean = clean_text(translated.clean_text)

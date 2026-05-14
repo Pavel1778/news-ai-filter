@@ -117,6 +117,40 @@ def test_search_finds_article_by_summary():
         app.dependency_overrides.clear()
 
 
+def test_public_feed_and_search_exclude_telegram_posts():
+    client, db = _client_with_data()
+    try:
+        telegram_source = Source(
+            title="User Telegram",
+            name="User Telegram",
+            username="user_tg",
+            type="telegram",
+        )
+        db.add(telegram_source)
+        db.flush()
+        _add_article(
+            db,
+            telegram_source.id,
+            "Telegram only post",
+            "Telegram summary",
+            "Telegram clean text",
+            datetime(2026, 4, 28, 12, 30, tzinfo=UTC),
+            topic="other",
+            importance_score=80,
+        )
+        db.commit()
+
+        feed = client.get("/articles?period=all&limit=100")
+        assert feed.status_code == 200
+        assert all(item["source"]["type"] != "telegram" for item in feed.json()["items"])
+
+        search = client.get("/articles/search?q=Telegram&period=all&limit=100")
+        assert search.status_code == 200
+        assert all(item["source"]["type"] != "telegram" for item in search.json()["items"])
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_search_can_run_inside_selected_preset():
     client, db = _client_with_data()
     try:

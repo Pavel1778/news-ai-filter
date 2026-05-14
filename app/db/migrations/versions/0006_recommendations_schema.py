@@ -24,7 +24,7 @@ def upgrade() -> None:
             "user_telegram_sessions",
             sa.Column("id", sa.Integer(), nullable=False),
             sa.Column("user_id", sa.Integer(), nullable=False),
-            sa.Column("telegram_user_id", sa.Integer(), nullable=True),
+            sa.Column("telegram_user_id", sa.BigInteger(), nullable=True),
             sa.Column("phone_masked", sa.String(length=64), nullable=True),
             sa.Column("session_encrypted", sa.Text(), nullable=False, server_default=""),
             sa.Column("status", sa.String(length=32), nullable=False, server_default="pending"),

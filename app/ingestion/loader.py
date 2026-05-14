@@ -138,7 +138,7 @@ class IngestionLoader:
             ]
             return list(dict.fromkeys(selected)) or GENERAL_QUERY_SOURCE_USERNAMES
         if not query:
-            return None
+            return GENERAL_QUERY_SOURCE_USERNAMES
         inferred = infer_preset_from_instruction(query)
         if not inferred:
             return None

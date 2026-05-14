@@ -35,7 +35,7 @@ ARTICLE_PERIOD_PATTERN = "^(today|yesterday|day_before_yesterday|last_24h|last_7
 FEED_MODE_PATTERN = "^(all|important|interesting|top)$"
 SEARCH_CANDIDATE_LIMIT = 1200
 SEARCH_FALLBACK_LIMIT = 900
-FEED_CACHE_VERSION = "articles-feed-v7"
+FEED_CACHE_VERSION = "articles-feed-v8"
 IMPORTANT_SCORE_THRESHOLD = 35
 TOP_SCORE_THRESHOLD = 38
 
@@ -125,12 +125,12 @@ def search_articles(
     search_query = parse_hybrid_query(None if date_feed_query else normalized_q)
     preset_config = get_preset(preset)
     filters = [Article.status == "processed"]
+    _exclude_telegram_sources(filters, source_id)
     if topic:
         filters.append(Article.topic == topic)
     if source_id:
         filters.append(Article.source_id == source_id)
-    if language:
-        filters.append(Article.language == language)
+    _apply_display_language_filter(filters, language)
     if preset_config and not source_id:
         source_ids = _preset_source_ids(db, preset_config.get("source_usernames", []))
         scope_filter = _preset_scope_filter(source_ids, preset_config, topic)
@@ -194,12 +194,12 @@ def search_articles(
         items.sort(key=_interesting_article_sort_key, reverse=True)
     if search_query.raw and _should_relax_search(items, only_important, period):
         relaxed_filters = [Article.status == "processed"]
+        _exclude_telegram_sources(relaxed_filters, source_id)
         if topic:
             relaxed_filters.append(Article.topic == topic)
         if source_id:
             relaxed_filters.append(Article.source_id == source_id)
-        if language:
-            relaxed_filters.append(Article.language == language)
+        _apply_display_language_filter(relaxed_filters, language)
         if preset_config and not source_id:
             source_ids = _preset_source_ids(db, preset_config.get("source_usernames", []))
             scope_filter = _preset_scope_filter(source_ids, preset_config, topic)
@@ -782,12 +782,12 @@ def list_articles(
     if cached_response is not None:
         return cached_response
     filters = [Article.status == "processed"]
+    _exclude_telegram_sources(filters, source_id)
     if topic:
         filters.append(Article.topic == topic)
     if source_id:
         filters.append(Article.source_id == source_id)
-    if language:
-        filters.append(Article.language == language)
+    _apply_display_language_filter(filters, language)
     if preset_config and not source_id:
         source_ids = _preset_source_ids(db, preset_config.get("source_usernames", []))
         scope_filter = _preset_scope_filter(source_ids, preset_config, topic)
@@ -966,12 +966,12 @@ def _fetch_preset_backfill_items(
     current_ids: set[int],
 ) -> list[Article]:
     filters = [Article.status == "processed"]
+    _exclude_telegram_sources(filters, None)
     if current_ids:
         filters.append(Article.id.not_in(current_ids))
     if topic:
         filters.append(Article.topic == topic)
-    if language:
-        filters.append(Article.language == language)
+    _apply_display_language_filter(filters, language)
     source_ids = _preset_source_ids(db, preset_config.get("source_usernames", []))
     scope_filter = _preset_scope_filter(source_ids, preset_config, topic)
     if scope_filter is not None:
@@ -1236,12 +1236,23 @@ def _expand_image_candidate_pool(db: Session, missing: list[Article], pool: list
         select(Article)
         .options(selectinload(Article.source), selectinload(Article.media_assets))
         .where(Article.status == "processed")
+        .where(_non_telegram_article_filter())
         .where(Article.topic.in_(topics))
         .where(or_(Article.image_url.is_not(None), Article.selected_media_id.is_not(None)))
         .order_by(Article.final_score.desc(), Article.published_at.desc())
         .limit(800)
     ).all()
     return pool + [article for article in extra if article.id not in known_ids]
+
+
+def _exclude_telegram_sources(filters: list, source_id: int | None) -> None:
+    if source_id:
+        return
+    filters.append(_non_telegram_article_filter())
+
+
+def _non_telegram_article_filter():
+    return Article.source.has(Source.type != "telegram")
 
 
 def _is_acceptable_image_fallback(article: Article, candidate: Article, score: float) -> bool:
@@ -1568,3 +1579,10 @@ def _apply_period_filter(filters: list, period: str) -> None:
     resolved = resolve_parse_period("last_24h" if period == "24h" else "last_7d" if period == "7d" else period)
     filters.append(Article.published_at >= resolved.date_from)
     filters.append(Article.published_at < resolved.date_to)
+
+
+def _apply_display_language_filter(filters: list, language: str | None) -> None:
+    if language:
+        filters.append(Article.language == language)
+        return
+    filters.append(or_(Article.language.is_(None), Article.language == "", Article.language == "ru"))
