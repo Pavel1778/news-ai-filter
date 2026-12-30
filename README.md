@@ -182,3 +182,14 @@ py -m pytest app/tests
 ```bash
 py scripts/load_test.py --url http://127.0.0.1:8000 --requests 200 --concurrency 20
 ```
+
+## Быстрый старт
+
+```bash
+npm install
+npm run dev    # или npm start
+```
+
+## Структура
+
+`app/`, `data/`, `docs/`, `frontend/`, `notebooks/`, `scripts/`
